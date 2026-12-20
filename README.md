@@ -69,7 +69,7 @@ Zaman aşımı, A'nın tetiklenmesinden iki sensörün boşalmasına kadar büt�
 
 ## Görsel simülatör
 
-`simulasyon/otopark_simulasyonu.html` dosyasını indirip tarayıcıda açın. Kurulum gerektirmez.
+**[Simülatörü tarayıcıda açın](https://ardabayandir.github.io/otopark-kontrol-vhdl/simulasyon/otopark_simulasyonu.html)**. Kurulum gerektirmez. İnternetsiz kullanmak için `simulasyon/otopark_simulasyonu.html` dosyasını indirip açın.
 
 - Solda kuşbakışı otopark: araçlar, bariyerler, sensörler ve FSM durumları. 13 hazır senaryo vardır; araç, acil durum, reset ve takılı sensör elle de denenebilir.
 - Sağda iki görünüm: **Harita**, aracın hangi modülden hangisine geçtiğini gösterir. **Kod**, o çevrimde çalışan VHDL satırlarını gösterir.
