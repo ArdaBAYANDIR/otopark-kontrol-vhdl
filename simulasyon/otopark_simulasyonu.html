@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Otopark VHDL simülatörü</title>
+<meta name="claude:search" content="Çok katlı otopark kontrol sisteminin etkileşimli simülatörü. Kuşbakışı sahnede araçlar bariyerlerden ve rampalardan geçer; yan panel ya aracın hangi modülden hangisine geçtiğini gösteren ağaç biçiminde akış haritasını ya da VHDL kodunda o an çalışan satırları gösterir. Hazır durumlar, sensör arızası, acil durum ve kodda satır satır ilerleme denenebilir. FSM, testbench, parking garage simulator, VHDL visualizer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14181c);--ink:light-dark(#15191d,#eef1f3);--mut:light-dark(#545d66,#a5afb8);--line:light-dark(#d5d9dd,#333b43);--soft:light-dark(#f1f3f4,#1e242a);--blue:light-dark(#0a57ad,#0c478a);--blue2:light-dark(#084a95,#093a72);--on:light-dark(#0a57ad,#8cc1ff);--run:light-dark(#e6effa,#1c3048);--hot:light-dark(#ffd84a,#8a6a00);--red:light-dark(#c5221f,#ff8a80);--kw:light-dark(#0a57ad,#8cc1ff);--cm:light-dark(#5d6b60,#90a596);--st:light-dark(#a3341f,#ffae8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,b,dd{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
+h1{margin:0;font-size:26px;line-height:1.05;font-weight:700}h2{margin:0 0 8px;font-size:18px;line-height:1.2}
+button,select{font:600 15px/1.2 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 13px;cursor:pointer}
+button:hover{border-color:var(--on)}button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}select{font-size:16px}
+header{position:sticky;top:0;z-index:2;background:var(--blue);color:#fff;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;padding:12px max(16px,2vw)}
+header button{background:transparent;color:#fff;border-color:#ffffff88}header button:hover{border-color:#fff}
+header button[aria-pressed=true],header #play{background:#fff;color:#0a3f7d;border-color:#fff}#play{min-width:104px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:15px}input[type=range]{width:110px;height:44px;accent-color:#fff}
+#rate{display:inline-block;min-width:96px;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+#sceneBox{background:var(--blue);overflow-x:auto}#scene{display:block;width:100%;min-width:680px;touch-action:manipulation}
+#scene text{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:700}
+.sn{cursor:pointer}.sn:focus-visible{outline:none}.sn:focus-visible circle{stroke:#ffd84a;stroke-width:5}
+dl{display:grid;grid-template-columns:repeat(7,auto);justify-content:space-between;gap:6px 16px;margin:0;padding:12px max(16px,2vw);border-bottom:1px solid var(--line)}
+dt{font-size:14px;color:var(--mut)}dd{margin:0;font-size:24px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}dd.bad{color:var(--red)}
+.tools{padding:18px max(16px,2vw) 28px;display:grid;gap:22px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#about{margin:10px 0 0;max-width:72ch;min-height:3em}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+small{font-size:14px;color:var(--mut);display:block;max-width:75ch}
+aside{border-left:1px solid var(--line);display:grid;grid-template-rows:auto auto minmax(220px,1fr) auto minmax(120px,190px);position:sticky;top:var(--hh,76px);height:calc(100vh - var(--hh,76px));height:calc(100dvh - var(--hh,76px));align-self:start}
+#now{padding:12px 16px;background:var(--soft);border-bottom:1px solid var(--line);min-height:104px}
+#now b{font-size:19px;display:block;line-height:1.2}#now p{margin:4px 0 0;font-size:15px}#now #wk{color:var(--on);font-weight:600}
+#now .row{float:right;margin:0 0 6px 12px}
+.seg{display:flex}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0;margin-left:-1px}
+#map{overflow:auto;padding:6px 10px;display:none}#map svg{display:block;width:100%;min-width:540px;max-width:760px;margin:auto}
+#map text{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;pointer-events:none}
+#map .hd{font-size:17px;font-weight:700;fill:var(--ink)}#map .t{font-size:15px;font-weight:700;fill:var(--mut)}#map .m{font-size:13px;font-weight:600;fill:var(--mut)}
+#map .n{cursor:pointer}#map .n rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5}#map .n:hover rect{stroke:var(--on)}#map .n:focus-visible{outline:none}#map .n:focus-visible rect{stroke:var(--on);stroke-width:4}
+#map .v rect{fill:var(--run);stroke:var(--on);stroke-width:2}#map .v .t,#map .v .m{fill:var(--ink)}#map .v.e rect{stroke:var(--red)}
+#map .a rect{fill:var(--hot);stroke:var(--ink);stroke-width:2.5}#map .b{visibility:hidden}#map .v .b{visibility:visible}#map .b circle{fill:var(--on)}#map .v.e .b circle{fill:var(--red)}#map .b text{font-size:13px;font-weight:700;fill:var(--bg)}
+#map path{fill:none;stroke:var(--line);stroke-width:2}#map path.v{stroke:var(--on);stroke-width:3.5}#map path.v.e{stroke:var(--red)}
+aside.map{grid-template-rows:auto minmax(220px,1fr) minmax(80px,124px)}aside.map #map{display:block}aside.map :is(#tabs,#code,#info){display:none}
+#tabs{display:flex;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line);overflow-x:auto}#tabs button{flex:none;font-size:14px;padding:6px 10px}
+#tabs button.lit:not([aria-pressed=true]){border-color:var(--on);box-shadow:inset 0 -3px var(--on)}
+#code{overflow:auto;font:13px/1.6 "JetBrains Mono",ui-monospace,Menlo,monospace;padding:6px 0;position:relative;font-variant-ligatures:none}
+#code div{display:flex;white-space:pre;min-width:max-content;padding-right:16px}
+#code i{font-style:normal;flex:none;width:46px;padding-right:12px;text-align:right;color:var(--mut);user-select:none}
+#code .r{background:var(--run)}#code .h{background:var(--hot)}#code .f{outline:2px solid var(--on);outline-offset:-2px}
+.k{color:var(--kw);font-weight:600}.c{color:var(--cm)}.s{color:var(--st)}#code .h span{color:inherit}
+#key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);padding:7px 16px;border-top:1px solid var(--line)}
+#key u{text-decoration:none;color:var(--ink);padding:0 6px;border-radius:3px}
+#sig{display:flex;flex-wrap:wrap;gap:2px 16px;font:13px/1.6 "JetBrains Mono",ui-monospace,monospace;padding:0 16px 8px}#sig b{font:inherit;font-weight:600;color:var(--on)}
+#log{overflow:auto;border-top:1px solid var(--line);margin:0;padding:0;list-style:none}
+#log button{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:500;font-size:14px;min-height:36px;padding:7px 16px;background:transparent}
+#log button:hover{background:var(--soft)}#log span{color:var(--mut);font-variant-numeric:tabular-nums}#log .bad{color:var(--red);font-weight:700}
+@media(max-width:960px){header{position:static}main{grid-template-columns:minmax(0,1fr)}aside{border:0;border-top:1px solid var(--line);position:static;height:auto;grid-template-rows:auto auto 420px auto 220px;order:1}aside.map{grid-template-rows:auto auto 200px}.tools{order:2}.left{display:contents}.ctl{margin-left:0}}
+@media(max-width:620px){dl{grid-template-columns:repeat(4,auto)}.two{grid-template-columns:minmax(0,1fr)}#scene{min-width:600px}}
+</style></head><body>
+<header><h1>Otopark VHDL simülatörü</h1>
+<div class="ctl"><button id="play">Duraklat</button><button id="step">1 çevrim ilerle</button><button id="cback">Kodda geri</button><button id="cstep">Kodda ileri</button><button id="brk" aria-pressed="false">Her olayda dur</button>
+<label for="speed">Hız <input id="speed" type="range" min="0" max="6" value="3"><span id="rate"></span></label><button id="restart">Baştan başlat</button></div></header>
+<main><div class="left">
+<div><div id="sceneBox"><svg id="scene" viewBox="-110 0 1220 560" role="group" aria-label="Otoparkın kuşbakışı görünümü"></svg></div>
+<dl><div><dt>Toplam</dt><dd id="vT"></dd></div><div><dt>Doluluk</dt><dd id="vY"></dd></div><div><dt>Seviye</dt><dd id="vS"></dd></div><div><dt>Atanan kat</dt><dd id="vA"></dd></div><div><dt>Giriş reddi</dt><dd id="vR"></dd></div><div><dt>Alarm</dt><dd id="vL"></dd></div><div><dt>Sahnedeki araç</dt><dd id="vC"></dd></div></dl></div>
+<div class="tools">
+<section><h2>Bir durum seçin</h2><div class="row" id="scen"></div><p id="about" aria-live="polite"></p></section>
+<div class="two">
+<section><h2>Araçları yönetin</h2><div class="row"><button data-a="in">Araç gönder</button><button data-a="give">Vazgeçen araç</button><button data-a="tail">Peş peşe iki araç</button><button data-a="out">Araç çıkar</button><button data-a="rev">Girişten ters çıkar</button>
+<label for="goal">Gideceği kat <select id="goal"><option value="0">Atanan kat</option><option value="1">1. kat</option><option value="2">2. kat</option><option value="3">3. kat</option><option value="-1">Hiçbiri, çıkışa git</option></select></label>
+<button id="auto" aria-pressed="false">Otomatik trafik</button></div></section>
+<section><h2>Sistemi zorlayın</h2><div class="row"><button id="acil" aria-pressed="false">Acil durum</button><button id="rst">Reset darbesi</button><button id="clr">Arızaları temizle</button></div>
+<small style="margin-top:10px">Sahnedeki yuvarlak A ve B sensörlerine tıklarsanız sensör 1'de takılı kalır. Yeniden tıklayınca düzelir.</small></section></div>
+<small>Kod, saat çevrimi düzeyinde JavaScript'e aktarıldı ve tb_otopark senaryolarıyla sınandı. Süreler izlenebilsin diye kısaltıldı: zaman aşımı 60, alarm tutma 20 çevrim. VHDL'deki varsayılanlar 2 000 000 000 ve 50 000 000 çevrimdir. Araçların hareketi ve bariyer kolu yalnızca görsel modeldir. "Kodda ileri" ve "Kodda geri" (klavyede sağ ve sol ok) bir çevrimde değişen satırları veri akışı sırasıyla gezdirir; gerçek donanımda bu satırlar aynı anda çalışır. Haritadaki kutular, ilgili satır bir değeri değiştirdiğinde yanar; numaralar geçiş sırasıdır.</small>
+</div></div>
+<aside aria-label="Çalışan kod">
+<div id="now"><div class="row"><span class="seg" role="group" aria-label="Panel görünümü"><button id="vMap" aria-pressed="true">Harita</button><button id="vCode" aria-pressed="false">Kod</button></span><button id="follow" aria-pressed="true">Takip et</button></div><b id="nT"></b><p id="nW"></p><p id="wk" hidden></p></div>
+<div id="map" tabindex="0" aria-label="Akış haritası"></div><div id="tabs"></div><div id="code" tabindex="0" aria-label="VHDL kaynağı"></div>
+<div id="info"><div id="key"><span><u style="background:var(--hot)">Sarı</u> bir değeri değiştirdi</span><span><u style="background:var(--run)">Mavi</u> bu çevrimde çalıştı</span><span id="fn"></span></div><div id="sig"></div></div>
+<ul id="log"></ul></aside></main>
+<script type="text/plain" id="src-otopark">library ieee;
+use ieee.std_logic_1164.all;
+use work.otopark_pkg.all;
+
+entity otopark is
+    generic (
+        KAT_SAYISI          : positive := 3;
+        KAT_KAPASITESI      : positive := 10;
+        -- 100 MHz saatte 20 saniye. Bariyerin acilmasi ve aracin yavas
+        -- gecisi bu surenin icinde kalir. Sure dolarsa sensor alarmi verilir.
+        ZAMAN_ASIMI_CEVRIM  : positive := 2_000_000_000;
+        ALARM_TUTMA_CEVRIM : positive := 50_000_000
+    );
+    port (
+        clk, reset, acil_durum    : in  std_logic;
+        giris_a, giris_b           : in  std_logic;
+        cikis_a, cikis_b           : in  std_logic;
+        kat_a, kat_b               : in  std_logic_vector(1 to KAT_SAYISI);
+        giris_bariyer_acik         : out std_logic;
+        cikis_bariyer_acik         : out std_logic;
+        giris_reddedildi           : out std_logic;
+        toplam_arac                : out natural range 0 to 2 * KAT_SAYISI * KAT_KAPASITESI;
+        kat_arac                   : out kat_sayaclari_t(1 to KAT_SAYISI);
+        doluluk_yuzde              : out natural range 0 to 100;
+        doluluk_seviye             : out std_logic_vector(1 downto 0);
+        atanan_kat                 : out natural range 0 to KAT_SAYISI;
+        alarm                      : out std_logic
+    );
+end entity;
+
+architecture rtl of otopark is
+    constant TOPLAM_KAPASITE : positive := KAT_SAYISI * KAT_KAPASITESI;
+    -- Acil durumda kapasite asilabilir. Sayac bu ust sinirda doyuma ulasir.
+    constant SAYAC_UST : positive := 2 * TOPLAM_KAPASITE;
+    subtype kat_t is natural range 0 to KAT_SAYISI;
+    subtype toplam_t is natural range 0 to SAYAC_UST;
+    type kapasite_dizisi_t is array (1 to KAT_SAYISI) of natural range 0 to KAT_KAPASITESI;
+
+    signal reset_meta, reset_sync : std_logic := '1';
+    -- acil_sync: aninda kurulur, iki saat kenarinda birakilir (bariyer icin).
+    -- acil_fsm : acil_sync'in iki kademeli senkron kopyasi (FSM'ler icin).
+    signal acil_meta, acil_sync : std_logic := '0';
+    signal acil_fsm_meta, acil_fsm : std_logic := '0';
+    signal acil_bariyer : std_logic;
+    signal giris_bariyer_fsm, cikis_bariyer_fsm, giris_red_fsm : std_logic;
+    signal alarm_kaynagi : std_logic;
+    signal kalan_alarm : natural range 0 to ALARM_TUTMA_CEVRIM - 1;
+    signal giris_meta, giris_ab, cikis_meta, cikis_ab : std_logic_vector(1 downto 0) := (others => '0');
+    signal kat_a_meta, kat_a_sync : std_logic_vector(1 to KAT_SAYISI) := (others => '0');
+    signal kat_b_meta, kat_b_sync : std_logic_vector(1 to KAT_SAYISI) := (others => '0');
+    signal giris_ileri, giris_ters, cikis_ileri, cikis_ters : std_logic;
+    signal giris_suruyor, giris_izni, giris_serbest : std_logic;
+    signal giris_alarm, cikis_alarm : std_logic;
+    signal kata_giris, kattan_cikis, kat_alarm : std_logic_vector(1 to KAT_SAYISI);
+
+    signal toplam, yeni_toplam : toplam_t;
+    signal katlar, yeni_katlar, bekleyen, yeni_bekleyen : kapasite_dizisi_t;
+    signal aday_kat, orneklenen_aday, aktif_atama : kat_t;
+    signal hesap_alarm, sayac_alarm : std_logic;
+    signal yuzde : natural range 0 to 100;
+begin
+    assert SAYAC_UST <= integer'high / 100
+        report "Yuzde hesabi icin toplam kapasite cok buyuk" severity failure;
+
+    process (clk, acil_durum)
+    begin
+        if acil_durum = '1' then
+            acil_meta <= '1';
+            acil_sync <= '1';
+        elsif rising_edge(clk) then
+            acil_meta <= '0';
+            acil_sync <= acil_meta;
+        end if;
+    end process;
+
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            acil_fsm_meta <= acil_sync;
+            acil_fsm <= acil_fsm_meta;
+        end if;
+    end process;
+
+    -- acil_sync dustugunde acil_fsm zaten '1' oldugu icin bariyer
+    -- komutunda bosluk olusmaz. Sonra FSM'ler ACIL_ACIK durumunu tutar.
+    acil_bariyer <= acil_sync or acil_fsm;
+
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            reset_meta <= reset;
+            reset_sync <= reset_meta;
+            giris_meta <= giris_a & giris_b;
+            giris_ab <= giris_meta;
+            cikis_meta <= cikis_a & cikis_b;
+            cikis_ab <= cikis_meta;
+            kat_a_meta <= kat_a;
+            kat_a_sync <= kat_a_meta;
+            kat_b_meta <= kat_b;
+            kat_b_sync <= kat_b_meta;
+        end if;
+    end process;
+
+    -- Giris FSM'i
+    giris : entity work.kapi_fsm(rtl)
+        generic map (ZAMAN_ASIMI_CEVRIM => ZAMAN_ASIMI_CEVRIM)
+        port map (
+            clk => clk, reset => reset_sync, acil_durum => acil_fsm,
+            sensor_a => giris_ab(1), sensor_b => giris_ab(0), gecis_serbest => giris_serbest,
+            bariyer_acik => giris_bariyer_fsm, gecis_izni => giris_izni,
+            talep_reddedildi => giris_red_fsm, ileri_gecis => giris_ileri,
+            ters_gecis => giris_ters, gecis_suruyor => giris_suruyor, alarm => giris_alarm
+        );
+
+    -- Cikis FSM'i: cikis her zaman serbesttir, RED_BEKLE kullanilmaz.
+    cikis : entity work.kapi_fsm(rtl)
+        generic map (ZAMAN_ASIMI_CEVRIM => ZAMAN_ASIMI_CEVRIM)
+        port map (
+            clk => clk, reset => reset_sync, acil_durum => acil_fsm,
+            sensor_a => cikis_ab(1), sensor_b => cikis_ab(0), gecis_serbest => '1',
+            bariyer_acik => cikis_bariyer_fsm, gecis_izni => open,
+            talep_reddedildi => open, ileri_gecis => cikis_ileri,
+            ters_gecis => cikis_ters, gecis_suruyor => open, alarm => cikis_alarm
+        );
+
+    giris_bariyer_acik <= giris_bariyer_fsm or acil_bariyer;
+    cikis_bariyer_acik <= cikis_bariyer_fsm or acil_bariyer;
+    giris_reddedildi <= giris_red_fsm and not acil_bariyer;
+
+    -- Kat Gecis FSM'leri
+    kat_gecisleri : for i in 1 to KAT_SAYISI generate
+        kat_arac(i) <= katlar(i);
+
+        kat_gecis : entity work.sensor_gecis_fsm(rtl)
+            generic map (ZAMAN_ASIMI_CEVRIM => ZAMAN_ASIMI_CEVRIM)
+            port map (
+                clk => clk, reset => reset_sync,
+                sensor_a => kat_a_sync(i), sensor_b => kat_b_sync(i),
+                sure_durdur => '0',
+                a_b_gecis => kata_giris(i), b_a_gecis => kattan_cikis(i),
+                gecis_aktif => open, sensor_alarm => kat_alarm(i)
+            );
+    end generate;
+
+    process (all)
+        variable fark : integer range -2 to 2;
+        variable sonuc : toplam_t;
+        variable kat_sonucu, bekleyen_sonucu : kapasite_dizisi_t;
+        variable park_eden : natural range 0 to TOPLAM_KAPASITE;
+        variable yoldaki : toplam_t;
+        variable bos_yer, en_az, etkin_doluluk : natural range 0 to KAT_KAPASITESI;
+        variable aday : kat_t;
+        variable uyusmazlik : std_logic;
+    begin
+        fark := 0;
+        kat_sonucu := katlar;
+        bekleyen_sonucu := bekleyen;
+        uyusmazlik := '0';
+
+        if giris_ileri = '1' then
+            fark := fark + 1;
+            if aktif_atama /= 0 then
+                bekleyen_sonucu(aktif_atama) := bekleyen_sonucu(aktif_atama) + 1;
+            end if;
+        end if;
+        if cikis_ters = '1' then
+            fark := fark + 1;
+        end if;
+        if cikis_ileri = '1' then
+            fark := fark - 1;
+        end if;
+        if giris_ters = '1' then
+            fark := fark - 1;
+        end if;
+
+        if fark < 0 and toplam < -fark then
+            sonuc := 0;
+            uyusmazlik := '1';
+        elsif fark > 0 and toplam > SAYAC_UST - fark then
+            sonuc := SAYAC_UST;
+            uyusmazlik := '1';
+        else
+            sonuc := toplam + fark;
+        end if;
+
+        park_eden := 0;
+        for i in 1 to KAT_SAYISI loop
+            if kata_giris(i) = '1' then
+                if katlar(i) < KAT_KAPASITESI then
+                    kat_sonucu(i) := katlar(i) + 1;
+                    if bekleyen_sonucu(i) > 0 then
+                        bekleyen_sonucu(i) := bekleyen_sonucu(i) - 1;
+                    end if;
+                else
+                    uyusmazlik := '1';
+                end if;
+            elsif kattan_cikis(i) = '1' then
+                if katlar(i) > 0 then
+                    kat_sonucu(i) := katlar(i) - 1;
+                else
+                    uyusmazlik := '1';
+                end if;
+            end if;
+
+            park_eden := park_eden + kat_sonucu(i);
+        end loop;
+
+        if park_eden > sonuc then
+            uyusmazlik := '1';
+            yoldaki := 0;
+        else
+            yoldaki := sonuc - park_eden;
+        end if;
+
+        -- Arac kimligi yok. Rezervasyon sayisi, henuz park etmeyen arac
+        -- sayisini asamaz. Fazlalikta kucuk numarali katlar onceliklidir.
+        -- Bu kural rampaya ugramadan cikisi ve farkli kata gidisi kapsar.
+        aday := 0;
+        en_az := KAT_KAPASITESI;
+        for i in 1 to KAT_SAYISI loop
+            bos_yer := KAT_KAPASITESI - kat_sonucu(i);
+            if bekleyen_sonucu(i) > bos_yer then
+                bekleyen_sonucu(i) := bos_yer;
+            end if;
+            if bekleyen_sonucu(i) > yoldaki then
+                bekleyen_sonucu(i) := yoldaki;
+            end if;
+            yoldaki := yoldaki - bekleyen_sonucu(i);
+
+            etkin_doluluk := kat_sonucu(i) + bekleyen_sonucu(i);
+            if etkin_doluluk < en_az then
+                en_az := etkin_doluluk;
+                aday := i;
+            end if;
+        end loop;
+
+        yeni_toplam <= sonuc;
+        yeni_katlar <= kat_sonucu;
+        yeni_bekleyen <= bekleyen_sonucu;
+        aday_kat <= aday;
+        hesap_alarm <= uyusmazlik;
+
+        giris_serbest <= '0';
+        if sonuc < TOPLAM_KAPASITE and aday /= 0 then
+            giris_serbest <= '1';
+        end if;
+    end process;
+
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            if reset_sync = '1' then
+                toplam <= 0;
+                katlar <= (others => 0);
+                bekleyen <= (others => 0);
+                orneklenen_aday <= 0;
+                aktif_atama <= 0;
+                sayac_alarm <= '0';
+            else
+                toplam <= yeni_toplam;
+                katlar <= yeni_katlar;
+                bekleyen <= yeni_bekleyen;
+                orneklenen_aday <= aday_kat;
+                sayac_alarm <= hesap_alarm;
+
+                if giris_izni = '1' then
+                    aktif_atama <= orneklenen_aday;
+                elsif giris_suruyor = '0' then
+                    aktif_atama <= 0;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    yuzde <= 100 when toplam >= TOPLAM_KAPASITE else (toplam * 100) / TOPLAM_KAPASITE;
+    doluluk_yuzde <= yuzde;
+    doluluk_seviye <= "11" when yuzde = 100 else
+                      "10" when yuzde >= 80 else
+                      "01" when yuzde >= 50 else "00";
+    toplam_arac <= toplam;
+    atanan_kat <= aktif_atama;
+    alarm_kaynagi <= '1' when toplam > TOPLAM_KAPASITE else
+             giris_alarm or cikis_alarm or (or kat_alarm) or sayac_alarm;
+
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            if reset_sync = '1' then
+                kalan_alarm <= 0;
+            elsif alarm_kaynagi = '1' then
+                kalan_alarm <= ALARM_TUTMA_CEVRIM - 1;
+            elsif kalan_alarm > 0 then
+                kalan_alarm <= kalan_alarm - 1;
+            end if;
+        end if;
+    end process;
+    alarm <= '1' when kalan_alarm > 0 else alarm_kaynagi;
+end architecture;
+</script>
+<script type="text/plain" id="src-kapi_fsm">library ieee;
+use ieee.std_logic_1164.all;
+
+-- Giris FSM'i ve Cikis FSM'i bu ortak modulun iki ornegidir (otopark.vhd).
+-- Cikis orneginde gecis_serbest sabit '1' baglandigi icin RED_BEKLE
+-- durumuna hic girilmez. Cikis FSM'i KAPALI, GECIS_BEKLE ve ACIL_ACIK
+-- durumlarindan olusur.
+entity kapi_fsm is
+    generic (
+        ZAMAN_ASIMI_CEVRIM : positive := 1000
+    );
+    port (
+        clk              : in  std_logic;
+        reset            : in  std_logic;
+        sensor_a         : in  std_logic;
+        sensor_b         : in  std_logic;
+        gecis_serbest    : in  std_logic;
+        acil_durum       : in  std_logic;
+        bariyer_acik     : out std_logic;
+        gecis_izni       : out std_logic;
+        talep_reddedildi : out std_logic;
+        ileri_gecis      : out std_logic;
+        ters_gecis       : out std_logic;
+        gecis_suruyor    : out std_logic;
+        alarm            : out std_logic
+    );
+end entity;
+
+architecture rtl of kapi_fsm is
+    type durum_t is (KAPALI, GECIS_BEKLE, RED_BEKLE, ACIL_ACIK);
+
+    signal durum : durum_t;
+    signal gecis_aktif, sensor_alarm : std_logic;
+    signal ileri, ters : std_logic;
+    signal bariyer_acik_i, bolge_bos, yalniz_a : std_logic;
+    signal gecis_aninda_acik : std_logic;
+    signal red_bekleniyor : std_logic;
+begin
+    algilayici : entity work.sensor_gecis_fsm(rtl)
+        generic map (
+            ZAMAN_ASIMI_CEVRIM => ZAMAN_ASIMI_CEVRIM
+        )
+        port map (
+            clk          => clk,
+            reset        => reset,
+            sensor_a     => sensor_a,
+            sensor_b     => sensor_b,
+            sure_durdur  => red_bekleniyor,
+            a_b_gecis    => ileri,
+            b_a_gecis    => ters,
+            gecis_aktif  => gecis_aktif,
+            sensor_alarm => sensor_alarm
+        );
+
+    bolge_bos <= '1' when sensor_a = '0' and sensor_b = '0' else '0';
+    yalniz_a  <= '1' when sensor_a = '1' and sensor_b = '0' else '0';
+    -- Reddedilen arac yer acilmasini beklerken zaman asimi alarmi uretilmez.
+    red_bekleniyor <= '1' when durum = RED_BEKLE else '0';
+    bariyer_acik_i <= '1' when acil_durum = '1' or
+                               durum = GECIS_BEKLE or durum = ACIL_ACIK else '0';
+    bariyer_acik <= bariyer_acik_i;
+    talep_reddedildi <= '1' when durum = RED_BEKLE and acil_durum = '0' else '0';
+    ileri_gecis <= ileri;
+    ters_gecis <= ters;
+    gecis_suruyor <= gecis_aktif;
+    alarm <= sensor_alarm or ters or (ileri and not gecis_aninda_acik);
+
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            gecis_izni <= '0';
+            gecis_aninda_acik <= bariyer_acik_i;
+
+            if acil_durum = '1' then
+                durum <= ACIL_ACIK;
+            elsif reset = '1' then
+                if bariyer_acik_i = '1' and bolge_bos = '0' then
+                    durum <= ACIL_ACIK;
+                else
+                    durum <= KAPALI;
+                end if;
+            else
+                case durum is
+                    when KAPALI =>
+                        if yalniz_a = '1' and gecis_aktif = '0' then
+                            if gecis_serbest = '1' then
+                                durum <= GECIS_BEKLE;
+                                gecis_izni <= '1';
+                            else
+                                durum <= RED_BEKLE;
+                            end if;
+                        end if;
+
+                    when RED_BEKLE =>
+                        if bolge_bos = '1' then
+                            durum <= KAPALI;
+                        elsif yalniz_a = '1' and gecis_serbest = '1' then
+                            durum <= GECIS_BEKLE;
+                            gecis_izni <= '1';
+                        end if;
+
+                    when GECIS_BEKLE | ACIL_ACIK =>
+                        if bolge_bos = '1' then
+                            durum <= KAPALI;
+                        end if;
+                end case;
+            end if;
+        end if;
+    end process;
+end architecture;
+</script>
+<script type="text/plain" id="src-sensor_gecis_fsm">library ieee;
+use ieee.std_logic_1164.all;
+
+entity sensor_gecis_fsm is
+    generic (
+        ZAMAN_ASIMI_CEVRIM : positive := 1000
+    );
+    port (
+        clk          : in  std_logic;
+        reset        : in  std_logic;
+        sensor_a     : in  std_logic;
+        sensor_b     : in  std_logic;
+        -- '1' iken zaman asimi sayaci sifirda tutulur. Kapi FSM'i, otopark
+        -- dolu oldugu icin bekleyen araci arizali sensor sanmamak icin kullanir.
+        sure_durdur  : in  std_logic := '0';
+        a_b_gecis    : out std_logic;
+        b_a_gecis    : out std_logic;
+        gecis_aktif  : out std_logic;
+        sensor_alarm : out std_logic
+    );
+end entity;
+
+architecture rtl of sensor_gecis_fsm is
+    type durum_t is (
+        BEKLE, A_ILK, IKISI_A_ILK, B_SON,
+        B_ILK, IKISI_B_ILK, A_SON, HATA_BEKLE
+    );
+
+    signal durum : durum_t;
+    signal ab : std_logic_vector(1 downto 0);
+    signal sure_doldu : std_logic;
+    signal belirsiz_hareket : std_logic;
+    signal gecen_cevrim : natural range 0 to ZAMAN_ASIMI_CEVRIM - 1;
+begin
+    ab <= sensor_a & sensor_b;
+    gecis_aktif <= '0' when durum = BEKLE else '1';
+    sensor_alarm <= '1' when durum = HATA_BEKLE or sure_doldu = '1' or
+                             belirsiz_hareket = '1' else '0';
+
+    process (clk)
+    begin
+        if rising_edge(clk) then
+            a_b_gecis <= '0';
+            b_a_gecis <= '0';
+            belirsiz_hareket <= '0';
+
+            if reset = '1' then
+                durum <= BEKLE;
+                gecen_cevrim <= 0;
+                sure_doldu <= '0';
+            else
+                -- Sure asimi yon bilgisini silmez. Sayac sinirda durur.
+                -- Yalnizca gecersiz bir sira HATA_BEKLE durumuna yol acar.
+                if durum = BEKLE or durum = HATA_BEKLE or ab = "00" or
+                   sure_durdur = '1' then
+                    gecen_cevrim <= 0;
+                    sure_doldu <= '0';
+                elsif gecen_cevrim = ZAMAN_ASIMI_CEVRIM - 1 then
+                    sure_doldu <= '1';
+                else
+                    gecen_cevrim <= gecen_cevrim + 1;
+                end if;
+
+                case durum is
+                    when BEKLE =>
+                        case ab is
+                            when "00" => null;
+                            when "10" => durum <= A_ILK;
+                            when "01" => durum <= B_ILK;
+                            when others => durum <= HATA_BEKLE;
+                        end case;
+
+                    when A_ILK =>
+                        case ab is
+                            when "00" => durum <= BEKLE;
+                            when "10" => null;
+                            when "11" => durum <= IKISI_A_ILK;
+                            when others => durum <= HATA_BEKLE;
+                        end case;
+
+                    when IKISI_A_ILK =>
+                        case ab is
+                            when "10" => durum <= A_ILK;
+                            when "11" => null;
+                            when "01" => durum <= B_SON;
+                            when others => durum <= HATA_BEKLE;
+                        end case;
+
+                    when B_SON =>
+                        case ab is
+                            when "00" =>
+                                durum <= BEKLE;
+                                a_b_gecis <= '1';
+                            when "01" => null;
+                            when "11" =>
+                                -- Arac geri dondu ya da arkadaki arac A'ya geldi
+                                -- (takip eden arac). Ikisi sensorle ayirt edilemez.
+                                -- Sayim degismez, kisa bir alarm uretilir.
+                                durum <= IKISI_A_ILK;
+                                belirsiz_hareket <= '1';
+                            when others => durum <= HATA_BEKLE;
+                        end case;
+
+                    when B_ILK =>
+                        case ab is
+                            when "00" => durum <= BEKLE;
+                            when "01" => null;
+                            when "11" => durum <= IKISI_B_ILK;
+                            when others => durum <= HATA_BEKLE;
+                        end case;
+
+                    when IKISI_B_ILK =>
+                        case ab is
+                            when "01" => durum <= B_ILK;
+                            when "11" => null;
+                            when "10" => durum <= A_SON;
+                            when others => durum <= HATA_BEKLE;
+                        end case;
+
+                    when A_SON =>
+                        case ab is
+                            when "00" =>
+                                durum <= BEKLE;
+                                b_a_gecis <= '1';
+                            when "10" => null;
+                            when "11" =>
+                                durum <= IKISI_B_ILK;
+                                belirsiz_hareket <= '1';
+                            when others => durum <= HATA_BEKLE;
+                        end case;
+
+                    when HATA_BEKLE =>
+                        if ab = "00" then
+                            durum <= BEKLE;
+                        end if;
+                end case;
+            end if;
+        end if;
+    end process;
+end architecture;
+</script>
+<script>
+// VHDL tasariminin saat cevrimi duzeyinde karsiligi. Her atama, kaynak dosyadaki satir numarasiyla izlenir.
+const trace = { on: true, m: {},
+  x(id, ...ls) { const o = this.m[id] ??= {}; for (const l of ls) o[l] ??= 1; },
+  c(id, l, changed) { const o = this.m[id] ??= {}; o[l] = changed ? 2 : (o[l] ?? 1); } };
+
+// sensor_gecis_fsm.vhd: durum -> [when satiri, AB -> [satir, yeni durum, durum atama satiri, darbe, darbe satiri]]
+const SENSOR = {
+  BEKLE:       [65,  { '00': [67], '10': [68, 'A_ILK'], '01': [69, 'B_ILK'], '11': [70, 'HATA_BEKLE'] }],
+  A_ILK:       [73,  { '00': [75, 'BEKLE'], '10': [76], '11': [77, 'IKISI_A_ILK'], '01': [78, 'HATA_BEKLE'] }],
+  IKISI_A_ILK: [81,  { '10': [83, 'A_ILK'], '11': [84], '01': [85, 'B_SON'], '00': [86, 'HATA_BEKLE'] }],
+  B_SON:       [89,  { '00': [91, 'BEKLE', 92, 'ab', 93], '01': [94], '11': [95, 'IKISI_A_ILK', 99, 'bel', 100], '10': [101, 'HATA_BEKLE'] }],
+  B_ILK:       [104, { '00': [106, 'BEKLE'], '01': [107], '11': [108, 'IKISI_B_ILK'], '10': [109, 'HATA_BEKLE'] }],
+  IKISI_B_ILK: [112, { '01': [114, 'B_ILK'], '11': [115], '10': [116, 'A_SON'], '00': [117, 'HATA_BEKLE'] }],
+  A_SON:       [120, { '00': [122, 'BEKLE', 123, 'ba', 124], '10': [125], '11': [126, 'IKISI_B_ILK', 127, 'bel', 128], '01': [129, 'HATA_BEKLE'] }]
+};
+const newSensor = () => ({ durum: 'BEKLE', gecen: 0, doldu: 0, bel: 0, ab: 0, ba: 0 });
+const newGate = () => ({ durum: 'KAPALI', izin: 0, aninda: 0, s: newSensor() });
+
+class Otopark {
+  constructor(p = {}) {
+    this.p = { KAT: 3, CAP: 10, TO: 60, HOLD: 20, ...p };
+    this.N = this.p.KAT * this.p.CAP;
+    const k = this.p.KAT, z = () => Array(k).fill(0);
+    this.r = { rm: 1, rs: 1, am: 0, as: 0, afm: 0, af: 0, gm: '00', g: '00', cm: '00', c: '00',
+      km: Array(k).fill('00'), k: Array(k).fill('00'), toplam: 0, katlar: z(), bek: z(), orn: 0, atama: 0, sAlarm: 0, kalan: 0,
+      giris: newGate(), cikis: newGate(), kat: Array.from({ length: k }, newSensor) };
+    this.o = this.comb();
+  }
+  acil(v) {                                   // asenkron kurma, satir 67-69
+    this.ain = v;
+    if (v) { trace.x('top', 67); trace.c('top', 68, !this.r.am); trace.c('top', 69, !this.r.as); this.r = { ...this.r, am: 1, as: 1 }; }
+    this.o = this.comb();
+  }
+  sensorOut(s) { return { aktif: +(s.durum !== 'BEKLE'), alarm: +(s.durum === 'HATA_BEKLE' || s.doldu || s.bel) }; }
+  gateOut(q) {
+    const { af } = this.r, s = this.sensorOut(q.s);
+    const acik = +(af || q.durum === 'GECIS_BEKLE' || q.durum === 'ACIL_ACIK');
+    return { acik, red: +(q.durum === 'RED_BEKLE' && !af), ileri: q.s.ab, ters: q.s.ba, suruyor: s.aktif,
+      alarm: +(s.alarm || q.s.ba || (q.s.ab && !q.aninda)), sAlarm: s.alarm };
+  }
+  comb(t) {
+    const r = this.r, { KAT, CAP } = this.p, N = this.N, UST = 2 * N;
+    const x = t ? (...l) => trace.x('top', ...l) : () => {}, c = t ? (l, v) => trace.c('top', l, v) : () => {};
+    const G = this.gateOut(r.giris), C = this.gateOut(r.cikis), ab = +(r.as || r.af);
+    let fark = 0, u = 0, uL = 0; const ks = [...r.katlar], bs = [...r.bek], why = {};
+    x(155, 156, 157, 158);
+    if (G.ileri) { x(160, 162); c(161, 1); fark++; if (r.atama) { c(163, 1); bs[r.atama - 1]++; why['b' + (r.atama - 1)] = 163; } }
+    if (C.ters) { x(166); c(167, 1); fark++; }
+    if (C.ileri) { x(169); c(170, 1); fark--; }
+    if (G.ters) { x(172); c(173, 1); fark--; }
+    let son; x(176);
+    if (fark < 0 && r.toplam < -fark) { son = 0; u = 1; uL = 178; c(177, r.toplam !== 0); c(178, 1); why.t = 177; }
+    else if (fark > 0 && r.toplam > UST - fark) { son = UST; u = 1; uL = 181; x(179); c(180, 1); c(181, 1); why.t = 180; }
+    else { son = r.toplam + fark; x(179); c(183, fark !== 0); why.t = 183; }
+    let park = 0; x(186, 187);
+    const kOut = r.kat.map(s => ({ ...this.sensorOut(s), giris: s.ab, cikis: s.ba }));
+    for (let i = 0; i < KAT; i++) {
+      if (kOut[i].giris) { x(188, 189);
+        if (r.katlar[i] < CAP) { ks[i]++; c(190, 1); why['k' + i] = 190; x(191); if (bs[i] > 0) { bs[i]--; c(192, 1); why['b' + i] = 192; } }
+        else { u = 1; uL = 195; c(195, 1); } }
+      else if (kOut[i].cikis) { x(197, 198);
+        if (r.katlar[i] > 0) { ks[i]--; c(199, 1); why['k' + i] = 199; } else { u = 1; uL = 201; c(201, 1); } }
+      park += ks[i]; x(205);
+    }
+    let yol; x(208);
+    if (park > son) { u = 1; uL = 209; yol = 0; c(209, !r.sAlarm); x(210); } else { yol = son - park; x(212); }
+    let aday = 0, az = CAP; x(218, 219, 220, 221, 222, 225, 228, 230, 231);
+    for (let i = 0; i < KAT; i++) {
+      const bos = CAP - ks[i];
+      if (bs[i] > bos) { bs[i] = bos; c(223, 1); why['b' + i] = 223; }
+      if (bs[i] > yol) { bs[i] = yol; c(226, 1); why['b' + i] = 226; }
+      yol -= bs[i];
+      if (ks[i] + bs[i] < az) { az = ks[i] + bs[i]; aday = i + 1; x(232, 233); }
+    }
+    if (aday && aday !== r.orn) c(233, 1);
+    x(237, 238, 239, 240, 241, 243, 244);
+    const serbest = +(son < N && aday !== 0); if (serbest) x(245);
+    const yuzde = r.toplam >= N ? 100 : Math.floor(r.toplam * 100 / N);
+    const kAl = kOut.some(k => k.alarm), kaynak = +(r.toplam > N || G.alarm || C.alarm || kAl || r.sAlarm);
+    return { G, C, kOut, son, ks, bs, aday, u, uL, why, serbest, yuzde, acilB: ab, girisAcik: +(G.acik || ab), cikisAcik: +(C.acik || ab),
+      red: +(G.red && !ab), toplam: r.toplam, katlar: r.katlar, bek: r.bek, atama: r.atama,
+      seviye: yuzde === 100 ? '11' : yuzde >= 80 ? '10' : yuzde >= 50 ? '01' : '00', kaynak, alarm: +(r.kalan > 0 || kaynak) };
+  }
+  stepSensor(id, s, AB, rst, dur) {
+    const n = { ...s, ab: 0, ba: 0, bel: 0 }, set = (k, v, l) => { trace.c(id, l, s[k] !== v); n[k] = v; };
+    trace.x(id, 35, 36, 37, 42); trace.c(id, 43, s.ab); trace.c(id, 44, s.ba); trace.c(id, 45, s.bel); trace.x(id, 47);
+    if (rst) { set('durum', 'BEKLE', 48); set('gecen', 0, 49); set('doldu', 0, 50); return n; }
+    trace.x(id, 54);
+    if (s.durum === 'BEKLE' || s.durum === 'HATA_BEKLE' || AB === '00' || dur) { n.gecen = 0; trace.x(id, 56); set('doldu', 0, 57); }
+    else if (s.gecen === this.p.TO - 1) { trace.x(id, 58); set('doldu', 1, 59); }
+    else { trace.x(id, 58, 61); n.gecen = s.gecen + 1; }
+    trace.x(id, 64);
+    if (s.durum === 'HATA_BEKLE') { trace.x(id, 132, 133); if (AB === '00') set('durum', 'BEKLE', 134); return n; }
+    const [w, b] = SENSOR[s.durum], [l, to, dl, pulse, pl] = b[AB]; trace.x(id, w, w + 1, l);
+    if (to) set('durum', to, dl ?? l);
+    if (pulse) { n[pulse] = 1; trace.c(id, pl, 1); }
+    n.line = dl ?? l; return n;
+  }
+  stepGate(id, sid, q, AB, rst, serbest) {
+    const { af } = this.r, o = this.gateOut(q), bos = AB === '00', yA = AB === '10';
+    const n = { ...q, izin: 0, aninda: o.acik }, st = (d, l) => { trace.c(id, l, q.durum !== d); n.durum = d; n.line = l; };
+    trace.x(id, 55, 56, 58, 59, 62, 66, 70); trace.c(id, 71, q.izin); trace.c(id, 72, q.aninda !== o.acik); trace.x(id, 74);
+    if (af) st('ACIL_ACIK', 75);
+    else if (trace.x(id, 76), rst) { trace.x(id, 77); if (o.acik && !bos) st('ACIL_ACIK', 78); else st('KAPALI', 80); }
+    else { trace.x(id, 83);
+      if (q.durum === 'KAPALI') { trace.x(id, 84, 85);
+        if (yA && !o.suruyor) { trace.x(id, 86); if (serbest) { st('GECIS_BEKLE', 87); n.izin = 1; trace.c(id, 88, 1); } else st('RED_BEKLE', 90); } }
+      else if (q.durum === 'RED_BEKLE') { trace.x(id, 94, 95);
+        if (bos) st('KAPALI', 96); else if (trace.x(id, 97), yA && serbest) { st('GECIS_BEKLE', 98); n.izin = 1; trace.c(id, 99, 1); } }
+      else { trace.x(id, 102, 103); if (bos) st('KAPALI', 104); } }
+    n.s = this.stepSensor(sid, q.s, AB, rst, q.durum === 'RED_BEKLE'); return n;
+  }
+  tick(i) {                                   // i: {reset, g, c, k[]}; bir yukselen saat kenari
+    const r = this.r, rst = r.rs, c = this.comb(true), n = { ...r }, T = (l, v) => trace.c('top', l, v);
+    if (this.ain) trace.x('top', 67, 68, 69); else { trace.x('top', 70); T(71, r.am); T(72, r.as !== r.am); n.am = 0; n.as = r.am; }
+    T(79, r.afm !== r.as); T(80, r.af !== r.afm); n.afm = r.as; n.af = r.afm;
+    T(c.serbest ? 245 : 243, this.ps !== undefined && this.ps !== c.serbest); this.ps = c.serbest;
+    const R = +!!i.reset;
+    T(91, r.rm !== R); T(92, r.rs !== r.rm); T(93, r.gm !== i.g); T(94, r.g !== r.gm); T(95, r.cm !== i.c); T(96, r.c !== r.cm);
+    const d = (a, b, j) => a.some((v, q) => v[j] !== b[q][j]);
+    T(97, d(r.km, i.k, 0)); T(98, d(r.k, r.km, 0)); T(99, d(r.km, i.k, 1)); T(100, d(r.k, r.km, 1));
+    Object.assign(n, { rm: R, rs: r.rm, gm: i.g, g: r.gm, cm: i.c, c: r.cm, km: [...i.k], k: [...r.km] });
+    n.giris = this.stepGate('giris', 'sg', r.giris, r.g, rst, c.serbest);
+    n.cikis = this.stepGate('cikis', 'sc', r.cikis, r.c, rst, 1);
+    n.kat = r.kat.map((s, q) => this.stepSensor('k' + (q + 1), s, r.k[q], rst, 0));
+    trace.x('top', 251, 252);
+    if (rst) { T(253, r.toplam); T(254, r.katlar.some(v => v)); T(255, r.bek.some(v => v)); T(256, r.orn); T(257, r.atama); T(258, r.sAlarm);
+      Object.assign(n, { toplam: 0, katlar: r.katlar.map(() => 0), bek: r.bek.map(() => 0), orn: 0, atama: 0, sAlarm: 0, aL: 257 }); }
+    else { T(260, r.toplam !== c.son); T(261, c.ks.some((v, q) => v !== r.katlar[q])); T(262, c.bs.some((v, q) => v !== r.bek[q])); T(263, r.orn !== c.aday); T(264, r.sAlarm !== c.u);
+      Object.assign(n, { toplam: c.son, katlar: c.ks, bek: c.bs, orn: c.aday, sAlarm: c.u }); trace.x('top', 266);
+      if (r.giris.izin) { T(267, r.atama !== r.orn); n.atama = r.orn; n.aL = 267; } else if (trace.x('top', 268), !c.G.suruyor) { T(269, r.atama); n.atama = 0; n.aL = 269; } }
+    trace.x('top', 287, 288);
+    if (rst) { T(289, r.kalan); n.kalan = 0; } else if (trace.x('top', 290), c.kaynak) { T(291, r.kalan !== this.p.HOLD - 1); n.kalan = this.p.HOLD - 1; }
+    else if (trace.x('top', 292), r.kalan > 0) { trace.x('top', 293); n.kalan = r.kalan - 1; }
+    this.r = n; const o = this.o = this.comb();
+    const ch = (a, b, id, ...ls) => ls.forEach(l => trace.c(id, l, a !== b));
+    ch(c.girisAcik, o.girisAcik, 'top', 126); ch(c.cikisAcik, o.cikisAcik, 'top', 127); ch(c.red, o.red, 'top', 128); ch(c.acilB, o.acilB, 'top', 86);
+    ch(c.yuzde, o.yuzde, 'top', 275, 276); ch(c.seviye, o.seviye, 'top', { '11': 277, '10': 278, '01': 279, '00': 279 }[o.seviye]);
+    ch(c.toplam, o.toplam, 'top', 280); ch(c.atama, o.atama, 'top', 281); ch(c.kaynak, o.kaynak, 'top', o.toplam > this.N ? 282 : 283); ch(c.alarm, o.alarm, 'top', 297);
+    for (const [id, K] of [['giris', 'G'], ['cikis', 'C']]) { ch(c[K].acik, o[K].acik, id, 59, 61); ch(c[K].red, o[K].red, id, 62); ch(c[K].alarm, o[K].alarm, id, 66); }
+    return { prev: r, c, o };
+  }
+}
+
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), NS = 'http://www.w3.org/2000/svg';
+const CX = [280, 500, 720], ROAD = 480, RA = 405, RB = 365, L = 50, V = 4;       // yol ve rampa olculeri
+const GATE = { g: { A: 80, B: 120 }, c: { A: 870, B: 910 } };
+const slotPos = (k, j) => ({ x: CX[k] + (j % 2 ? 64 : -64), y: 78 + 48 * Math.floor(j / 2), h: j % 2 ? 0 : 180 });
+const INST = [['top', 'Üst modül', 'otopark'], ['giris', 'Giriş kapısı', 'kapi_fsm'], ['sg', 'Giriş sensörü', 'sensor_gecis_fsm'], ['cikis', 'Çıkış kapısı', 'kapi_fsm'], ['sc', 'Çıkış sensörü', 'sensor_gecis_fsm'], ['k1', '1. kat rampası', 'sensor_gecis_fsm'], ['k2', '2. kat rampası', 'sensor_gecis_fsm'], ['k3', '3. kat rampası', 'sensor_gecis_fsm']];
+const NAME = Object.fromEntries(INST.map(([i, n]) => [i, n])), FILE = Object.fromEntries(INST.map(([i, , f]) => [i, f]));
+const COL = ['#f4f5f5', '#d83a2e', '#f2c230', '#2b3238', '#3aa6a0', '#8a96a0', '#e8833a'];
+const RATES = [2, 5, 10, 20, 40, 80, 160];
+
+let m, cars, force, lock, J, arm, cyc, queue, scr, resetLeft, nid, inp, hist, hot, playing = true, acc = 0, auto = false, autoT = 0;
+let mode = 'map', vis = {}, vseq = 0, acilNew = 0, view = 'top', focus = null, dwell = 0, missed = 0;
+
+/* ---------- Sahne durumu ---------- */
+const spawn = (o = {}) => { const last = Math.min(-62, ...cars.filter(c => c.y > 430).map(c => c.x)); const x = o.gap ? last - o.gap : last - 68;
+  const c = { id: ++nid, x, y: ROAD, h: 0, px: x, py: ROAD, ph: 0, ph0: 'in', st: 'in', col: COL[nid % COL.length], goal: +$('goal').value, asg: 0, wait: 0, ...o }; cars.push(c); return c; };
+const taken = (k, j) => cars.some(c => c.k === k && c.j === j);
+const freeSlot = k => { for (let j = 0; j < 10; j++) if (!taken(k, j)) return j; return -1; };
+function park(k) { const j = freeSlot(k), p = slotPos(k, j); cars.push({ id: ++nid, ...p, px: p.x, py: p.y, ph: p.h, st: 'parked', k, j, col: COL[(nid * 3) % COL.length] }); }
+function init(n = 0, per) {
+  m = new Otopark({ TO: 60, HOLD: 20 }); Object.assign(m.r, { rm: 0, rs: 0 }); m.ain = 0;
+  cars = []; force = {}; lock = [0, 0, 0]; J = [0, 0, 0]; arm = { g: 0, c: 0 }; cyc = 0; queue = []; scr = []; resetLeft = 0; nid = 0; hist = []; hot = {}; autoT = 0; trace.m = {};
+  inp = { reset: 0, g: '00', c: '00', k: ['00', '00', '00'] };
+  const ks = per ?? [0, 1, 2].map(i => Math.floor((n + 2 - i) / 3));
+  ks.forEach((q, k) => { for (let a = 0; a < q; a++) park(k); });
+  m.r.toplam = ks.reduce((a, b) => a + b, 0); m.r.katlar = [...ks]; m.o = m.comb(); m.r.orn = m.o.aday;
+  focus = null; $('goal').value = '0'; setAcil(0); acilNew = 0; setAuto(false);
+}
+const onRoad = c => c.y > 430;
+const outCar = (k, rev) => { const p = cars.filter(c => c.st === 'parked' && (k == null || c.k === k)); if (!p.length) return null;
+  const c = p[(nid * 7 + cyc) % p.length]; c.st = 'leave'; c.rev = rev; return c; };
+
+function moveCars() {
+  const road = cars.filter(onRoad), rev = cars.some(c => c.rev && c.st !== 'parked' && c.st !== 'leave');
+  for (const c of cars) { c.px = c.x; c.py = c.y; c.ph = c.h; }
+  const turn = (c, t) => { const d = ((t - c.h + 540) % 360) - 180; c.h += Math.max(-18, Math.min(18, d)); };
+  for (const c of [...cars]) {
+    const k = c.k, cx = CX[k];
+    if (c.st === 'in' || c.st === 'road') {
+      let lim = 1200;
+      if (c.st === 'in') {
+        if (c.x > 61 && c.x < 150 && m.o.atama) c.asg = m.o.atama;
+        if (c.x >= 148 && c.k == null) { let f = (c.goal || c.asg) - 1; if (c.goal !== -1) { if (f < 0 || freeSlot(f) < 0) f = [0, 1, 2].find(q => freeSlot(q) >= 0) ?? -1; } else f = -1;
+          if (f < 0) c.st = 'road'; else { c.k = f; c.j = freeSlot(f); } }
+        if (c.k == null && c.st === 'in') lim = 210;
+        else if (c.k != null) { const j = c.k; if (lock[j] === c.id) lim = CX[j]; else { lim = CX[j] - 70; if (c.x >= lim && !lock[j]) { lock[j] = c.id; lim = CX[j]; } } }
+      }
+      if (c.x <= 43 && !c.tail && (rev || road.some(o => o !== c && o.x > 43 && o.x <= 212))) lim = Math.min(lim, 43);
+      if (c.x <= 61 && !(m.o.girisAcik && arm.g > .85)) lim = Math.min(lim, 61);
+      if (c.x <= 833 && road.some(o => o !== c && o.x > 833 && o.x <= 935)) lim = Math.min(lim, 833);
+      if (c.x <= 851 && !(m.o.cikisAcik && arm.c > .85)) lim = Math.min(lim, 851);
+      for (const o of road) if (o !== c && o.x > c.x && !o.rev) lim = Math.min(lim, o.x - 62);
+      J.forEach((q, a) => { if (q && q !== c.id && c.x <= CX[a] - 70) lim = Math.min(lim, CX[a] - 70); });
+      if (c.give && c.x >= 61 && ++c.wait > 14) { c.st = 'back'; continue; }
+      c.x = Math.max(c.x, Math.min(c.x + V, lim)); turn(c, 0);
+      for (let a = 0; a < 3; a++) if (J[a] === c.id && c.x > CX[a] + 62) { J[a] = 0; lock[a] = 0; }
+      if (c.k != null && c.st === 'in' && c.x >= CX[c.k]) c.st = 'up';
+      if (c.x > 1150) cars.splice(cars.indexOf(c), 1);
+    } else if (c.st === 'back') { c.x -= V; for (const o of cars) if (o !== c && onRoad(o) && o.x < c.x && o.x > c.x - 62) o.x = c.x - 62; if (c.x < -150) cars.splice(cars.indexOf(c), 1); }
+    else if (c.st === 'up') { const t = slotPos(k, c.j).y; turn(c, -90);
+      if (Math.abs(((c.h + 450) % 360)) > 30 && Math.abs(((c.h + 450) % 360) - 360) > 30) continue;
+      if (c.stall > 0 && c.y <= 412) { c.stall--; continue; }
+      c.y = Math.max(t, c.y - V); if (c.y === t) c.st = 'slot'; }
+    else if (c.st === 'slot') { const t = slotPos(k, c.j); turn(c, t.h); c.x += Math.sign(t.x - c.x) * Math.min(V, Math.abs(t.x - c.x)); if (c.x === t.x && Math.abs(((t.h - c.h + 540) % 360) - 180) < 1) { c.st = 'parked'; lock[k] = 0; } }
+    else if (c.st === 'leave') { if (!lock[k]) { lock[k] = c.id; c.st = 'unslot'; } }
+    else if (c.st === 'unslot') { c.x += Math.sign(cx - c.x) * Math.min(V, Math.abs(cx - c.x)); if (c.x === cx) c.st = 'down'; }
+    else if (c.st === 'down') { turn(c, 90);
+      if (c.y >= 330 && c.y < 336 && J[k] !== c.id) { if (road.some(o => o.x > cx - 68 && o.x < cx + 64) || (c.rev && road.some(o => o.x < cx))) continue; J[k] = c.id; }
+      c.y = Math.min(ROAD, c.y + V); if (c.y >= 332 && J[k] !== c.id) c.y = 332;
+      if (c.y === ROAD) { c.st = c.rev ? 'revroad' : 'road'; c.k = c.j = null; } }
+    else if (c.st === 'revroad') { turn(c, 180); c.x -= V; for (let a = 0; a < 3; a++) if (J[a] === c.id && c.x < CX[a] - 62) { J[a] = 0; lock[a] = 0; } if (c.x < -150) cars.splice(cars.indexOf(c), 1); }
+  }
+  for (const [q, o] of [['g', m.o.girisAcik], ['c', m.o.cikisAcik]]) { arm['p' + q] = arm[q]; arm[q] = Math.max(0, Math.min(1, arm[q] + (o ? .125 : -.125))); }
+}
+const bit = (id, v) => +(v || !!force[id]);
+function sense() {
+  const rd = x => cars.some(c => Math.abs(c.y - ROAD) < 2 && Math.abs(c.x - x) <= L / 2), rp = (k, y) => cars.some(c => Math.abs(c.x - CX[k]) < 2 && Math.abs(c.y - y) <= L / 2);
+  inp.g = '' + bit('gA', rd(80)) + bit('gB', rd(120)); inp.c = '' + bit('cA', rd(870)) + bit('cB', rd(910));
+  inp.k = [0, 1, 2].map(k => '' + bit('k' + k + 'A', rp(k, RA)) + bit('k' + k + 'B', rp(k, RB)));
+}
+
+/* ---------- Olaylar ---------- */
+const SWHY = { A_ILK: 'Önce A sensörü gördü: araç yaklaşma tarafında.', B_ILK: 'Önce B sensörü gördü: hareket ters yönden başladı.', IKISI_A_ILK: 'A’dan sonra B de etkin: araç iki sensörün üstünde.', IKISI_B_ILK: 'B’den sonra A da etkin: ters yönde iki sensörün üstünde.', B_SON: 'A boşaldı, yalnız B etkin: geçiş tamamlanmak üzere.', A_SON: 'B boşaldı, yalnız A etkin: ters geçiş tamamlanmak üzere.', HATA_BEKLE: 'Bu sıra fiziksel olarak mümkün değil. 00 görülene kadar hata durumunda bekler.' };
+function events({ prev: p, c, o }) {
+  const r = m.r, E = [], ev = (id, line, pr, t, why, bad) => E.push({ cyc, id, line, pr, t, why, bad });
+  const sensor = (id, a, b, AB) => {
+    if (b.durum !== a.durum) { let w = SWHY[b.durum];
+      if (b.ab) w = 'B de boşaldı. A’dan B’ye geçiş tamam: a_b_gecis bir çevrim 1.'; else if (b.ba) w = 'A da boşaldı. B’den A’ya geçiş tamam: b_a_gecis bir çevrim 1.';
+      else if (b.bel) w = 'B’den yeniden 11 görüldü: araç geri dönmüş ya da arkadan ikinci araç gelmiş olabilir. Sayım değişmez, kısa alarm verilir.';
+      else if (b.durum === 'BEKLE') w = p.rs ? 'Reset etkin.' : a.durum === 'HATA_BEKLE' ? 'Sensörler boşaldı, hata durumu bitti.' : 'Araç geçmeden geri çekildi. Darbe üretilmez, sayım değişmez.';
+      else if (['IKISI_A_ILK', 'IKISI_B_ILK'].includes(a.durum) && b.durum !== 'HATA_BEKLE' && (b.durum === 'A_ILK' || b.durum === 'B_ILK')) w = 'Araç iki sensörün üstünden geri çekiliyor.';
+      ev(id, p.rs ? 48 : b.line, b.durum === 'HATA_BEKLE' || b.bel ? 7 : b.ab || b.ba ? 4 : 1, `${a.durum} → ${b.durum}`, `AB = ${AB}. ${w}`, b.durum === 'HATA_BEKLE' || b.bel); }
+    if (b.doldu && !a.doldu) ev(id, 59, 8, 'Zaman aşımı', `Sensör ${m.p.TO} çevrim boyunca boşalmadı. Durum (${b.durum}) korunur, yalnızca alarm verilir.`, 1); };
+  const gate = (id, a, b, AB, g) => { if (b.durum === a.durum) return;
+    const w = p.af ? 'acil_fsm = 1: acil durum her şeyden önceliklidir, bariyer açık tutulur.' : p.rs ? (b.durum === 'ACIL_ACIK' ? 'Reset geldi ama bariyer açık ve altında araç var. Bariyer kapatılmaz.' : 'Reset etkin.') :
+      b.durum === 'GECIS_BEKLE' ? (a.durum === 'RED_BEKLE' ? 'Araç beklerken yer açıldı: geri çekilmeden kabul edilir.' : id === 'giris' ? 'A’da araç var ve giris_serbest = 1. Bariyer açılır, gecis_izni bir çevrim 1.' : 'Çıkışta gecis_serbest sabit 1: bariyer her zaman açılır.') :
+      b.durum === 'RED_BEKLE' ? 'A’da araç var ama giris_serbest = 0. Bariyer kapalı kalır, giriş reddedilir.' : a.durum === 'RED_BEKLE' ? 'Reddedilen araç geri çekildi.' : 'AB = 00: bariyerin altı boşaldı, artık güvenle kapanabilir.';
+    ev(id, b.line, 6, `${a.durum} → ${b.durum}`, w, b.durum === 'RED_BEKLE'); };
+  sensor('sg', p.giris.s, r.giris.s, p.g); sensor('sc', p.cikis.s, r.cikis.s, p.c); p.kat.forEach((a, q) => sensor('k' + (q + 1), a, r.kat[q], p.k[q]));
+  gate('giris', p.giris, r.giris, p.g); gate('cikis', p.cikis, r.cikis, p.c);
+  if (p.rs && !hist.rs) ev('top', 252, 9, 'Reset', 'reset iki kademede senkronlandı. Sayaçlar ve rezervasyonlar sıfırlanır; içerideki araçlar artık sayılmıyor.', 1); hist.rs = p.rs;
+  if (r.as && !hist.as) ev('top', 69, 9, 'Acil durum', 'acil_durum saat kenarı beklemeden acil_sync’i kurar; iki bariyer hemen açılır.', 1);
+  if (!r.as && hist.as) ev('top', 72, 5, 'Acil durum bırakıldı', 'acil_sync iki saat kenarında bırakılır. FSM’ler ACIL_ACIK’ta, altları boşalınca kapanırlar.'); hist.as = r.as;
+  if (!p.rs) {
+    const e = [c.G.ileri && 'girişte ileri geçiş +1', c.C.ileri && 'çıkışta ileri geçiş −1', c.G.ters && 'girişte ters geçiş −1', c.C.ters && 'çıkışta ters geçiş +1'].filter(Boolean).join(', ');
+    if (r.toplam !== p.toplam) ev('top', c.why.t, 8, `Toplam ${p.toplam} → ${r.toplam}`, `Olay: ${e}. Doluluk %${o.yuzde}, seviye ${o.seviye}.`);
+    else if (c.G.ileri && c.C.ileri) ev('top', 183, 8, `Toplam ${r.toplam} kaldı`, 'Aynı çevrimde giriş ve çıkış tamamlandı: fark = +1 − 1 = 0.');
+    r.katlar.forEach((v, q) => { if (v !== p.katlar[q]) ev('top', c.why['k' + q], 5, `${q + 1}. kat ${p.katlar[q]} → ${v}`, v > p.katlar[q] ? 'Rampada A→B geçişi tamamlandı: araç kata çıktı.' : 'Rampada B→A geçişi tamamlandı: araç kattan indi.'); });
+    r.bek.forEach((v, q) => { if (v !== p.bek[q]) { const l = c.why['b' + q]; ev('top', l, 3, `${q + 1}. kat rezervasyonu ${p.bek[q]} → ${v}`, l === 163 ? 'Araç girişi geçti ama kata henüz ulaşmadı. Yeri ayrılır.' : l === 192 ? 'Ayrılan araç kata ulaştı, rezervasyonu düşer.' : 'Rezervasyonlar yoldaki araç sayısını aşamaz, fazlası kırpılır.'); } });
+    if (r.atama !== p.atama && r.atama) ev('top', 267, 7, `Atanan kat: ${r.atama}`, `Etkin doluluk (kattaki + ayrılan): ${c.ks.map((v, q) => `${q + 1}. kat ${v + c.bs[q]}`).join(', ')}. En azı seçilir, eşitlikte küçük numara.`);
+    if (c.u && hist.uL !== c.uL) ev('top', c.uL, 8, 'Sayaç uyuşmazlığı', { 178: 'Otopark boş görünürken çıkış tamamlandı. Toplam 0’ın altına inmez.', 181: 'Toplam üst sınırını aştı, doyumda tutulur.', 195: 'Dolu görünen kata araç çıktı. Kat sayacı kapasiteyi aşmaz.', 201: 'Boş görünen kattan araç indi. Kat sayacı 0’ın altına inmez.', 209: 'Katlardaki araç toplamı, otopark toplamından büyük.' }[c.uL], 1);
+    hist.uL = c.u ? c.uL : 0;
+  }
+  if (o.alarm && !hist.al) ev('top', o.toplam > 30 ? 282 : 283, 7, 'Alarm', [o.toplam > 30 && 'toplam kapasiteyi aştı', o.G.alarm && 'giriş kapısı', o.C.alarm && 'çıkış kapısı', ...o.kOut.map((k, q) => k.alarm && `${q + 1}. kat rampası`), r.sAlarm && 'sayaç uyuşmazlığı'].filter(Boolean).join(', ').replace(/^/, 'Kaynak: ') + `. Kaynak kaybolsa da ${m.p.HOLD} çevrim görünür kalır.`, 1);
+  if (!o.alarm && hist.al) ev('top', 297, 2, 'Alarm söndü', 'Kaynak kalmadı ve kalan_alarm sıfıra indi.'); hist.al = o.alarm;
+  return E;
+}
+
+/* ---------- Bir saat cevrimi ---------- */
+function tick() {
+  snaps.push(take()); if (snaps.length > 2000) snaps.shift();
+  while (scr.length) { const [w, f] = scr[0]; if (typeof w === 'number' ? scr.t++ < w : !w()) break; scr.shift(); scr.t = 0; f(); }
+  if (auto && --autoT <= 0) { autoT = 70 + (nid * 37) % 60; const n = cars.filter(c => c.st === 'parked').length; if (cars.filter(c => c.x < 40 && onRoad(c)).length < 2 && n < 30) spawn(); if (n > 6 && nid % 3) outCar(null); }
+  moveCars(); sense(); inp.reset = +(resetLeft-- > 0);
+  trace.m = {}; if (m.r.as && m.ain) trace.x('top', 67); if (acilNew) { trace.c('top', 68, 1); trace.c('top', 69, 1); acilNew = 0; } const res = res0 = m.tick(inp); cyc++;
+  for (const id in trace.m) for (const l in trace.m[id]) if (trace.m[id][l] === 2) (hot[id] ??= {})[l] = cyc;
+  res.prev.rsOld = rsWas; rsWas = res.prev.rs; visit(res);
+  const E = events(res); for (const e of E) hist.unshift(e); hist.length = Math.min(hist.length, 80);
+  if (E.length) { const top = E.reduce((a, b) => b.pr > a.pr ? b : a), t = performance.now();
+    if (!seek && $('follow').ariaPressed === 'true' && (!playing || $('brk').ariaPressed === 'true' || !focus || t > dwell || top.pr > focus.pr + 1)) { setFocus(top); dwell = t + 1600; }
+    if ($('brk').ariaPressed === 'true') setPlay(false);
+    drawLog(); }
+}
+
+/* ---------- Kod paneli ---------- */
+const KW = /^(library|use|all|entity|is|generic|port|in|out|end|architecture|of|type|signal|constant|subtype|array|range|to|downto|begin|process|if|then|elsif|else|case|when|others|null|and|or|not|map|open|for|loop|generate|variable|assert|report|severity|natural|positive|integer|std_logic|std_logic_vector|rising_edge)$/i;
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const paint = s => s.replace(/(--.*$)|("[^"]*"|'[^']')|([A-Za-z_]\w*)|([^\w"'-]+|.)/g, (a, c, q, w) => c ? `<span class="c">${esc(c)}</span>` : q ? `<span class="s">${esc(q)}</span>` : w && KW.test(w) ? `<span class="k">${w}</span>` : esc(a));
+const PAGE = {}; for (const f of ['otopark', 'kapi_fsm', 'sensor_gecis_fsm']) { const d = document.createElement('section'); d.innerHTML = $('src-' + f).textContent.replace(/\n$/, '').split('\n').map((s, i) => `<div><i>${i + 1}</i><span>${paint(s) || ' '}</span></div>`).join(''); PAGE[f] = d; }
+$('tabs').innerHTML = INST.map(([i, n]) => `<button data-i="${i}">${n}</button>`).join('');
+function setView(id) { view = id; const f = FILE[id]; if ($('code').firstChild !== PAGE[f]) $('code').replaceChildren(PAGE[f]); for (const b of $('tabs').children) { b.ariaPressed = b.dataset.i === id; if (b.dataset.i === id) { const t = $('tabs'); if (b.offsetLeft - t.offsetLeft < t.scrollLeft || b.offsetLeft - t.offsetLeft + b.offsetWidth > t.scrollLeft + t.clientWidth) t.scrollLeft = b.offsetLeft - t.offsetLeft - 60; } } drawCode(); }
+function setFocus(e) { focus = e; setView(e.id); $('nT').textContent = `${NAME[e.id]}: ${e.t}`; $('nW').textContent = e.why; const n = PAGE[FILE[e.id]].children[e.line - 1], b = $('code'); b.scrollTop = n.offsetTop - b.clientHeight * .42; b.scrollLeft = 0; }
+function drawCode() { if (mode === 'map') return; const t = trace.m[view] || {}, h = hot[view] || {}, hold = Math.max(1, RATES[$('speed').value] * .6), rows = PAGE[FILE[view]].children;
+  for (let i = 0; i < rows.length; i++) { const l = i + 1, f = focus && focus.id === view && focus.line === l, c = (h[l] && (cyc - h[l] < (playing ? hold : 1)) ? 'h' : t[l] ? 'r' : '') + (f ? ' f' : ''); if (rows[i].className !== c) rows[i].className = c; }
+  for (const b of $('tabs').children) b.classList.toggle('lit', Object.values(hot[b.dataset.i] || {}).some(v => cyc - v < hold));
+  $('fn').textContent = FILE[view] + '.vhd';
+  const r = m.r, o = m.o, S = s => [['ab', null], ['durum', s.durum], ['gecen_cevrim', s.gecen], ['sure_doldu', s.doldu], ['belirsiz_hareket', s.bel], ['a_b_gecis', s.ab], ['b_a_gecis', s.ba]];
+  const G = (q, g, AB, f) => [['AB', AB], ['durum', q.durum], ['gecis_serbest', f], ['gecis_izni', q.izin], ['bariyer_acik', g.acik], ['talep_reddedildi', g.red], ['ileri_gecis', g.ileri], ['ters_gecis', g.ters], ['alarm', g.alarm]];
+  const W = view === 'top' ? [['toplam', r.toplam], ['katlar', `(${r.katlar})`], ['bekleyen', `(${r.bek})`], ['aday_kat', o.aday], ['aktif_atama', r.atama], ['giris_serbest', o.serbest], ['acil_sync', r.as], ['acil_fsm', r.af], ['reset_sync', r.rs], ['kalan_alarm', r.kalan]]
+    : view === 'giris' ? G(r.giris, o.G, r.g, o.serbest) : view === 'cikis' ? G(r.cikis, o.C, r.c, 1) : (() => { const q = +view[1] - 1, s = view === 'sg' ? r.giris.s : view === 'sc' ? r.cikis.s : r.kat[q], w = S(s); w[0][1] = view === 'sg' ? r.g : view === 'sc' ? r.c : r.k[q]; return w; })();
+  $('sig').innerHTML = W.map(([a, b]) => `<span>${a} = <b>${b}</b></span>`).join('');
+}
+const drawLog = () => $('log').innerHTML = hist.map((e, i) => `<li><button data-n="${i}"><span>${e.cyc}</span><span class="${e.bad ? 'bad' : ''}" style="${e.bad ? '' : 'color:inherit'}">${NAME[e.id]}: ${e.t}</span><span>satır ${e.line}</span></button></li>`).join('');
+
+/* ---------- Kodda satir satir ilerleme ----------
+   Bir cevrimde degeri degisen her satir, onu calistiran kosullarla birlikte sirayla gosterilir.
+   VHDL'de surecler es zamanli calisir; buradaki sira yalnizca veri akisini izlemek icindir. */
+const LINES = {}; for (const f in PAGE) LINES[f] = $('src-' + f).textContent.split('\n');
+let res0 = null, walk = { cyc: -1, list: [], i: 0 }, seek = 0;
+const ind = t => t.search(/\S/), CTRL = /^\s*(if|elsif|else|case|when|for)\b/;
+function parents(f, l) {                       // satiri saran if / case / when / for satirlari
+  const L = LINES[f], out = []; let d = ind(L[l - 1]);
+  for (let i = l - 2; i >= 0 && d > 8; i--) { if (!L[i].trim() || /^\s*--/.test(L[i])) continue; const q = ind(L[i]); if (q < d) { d = q; if (CTRL.test(L[i]) && !/rising_edge/.test(L[i])) out.unshift(i + 1); else if (!CTRL.test(L[i])) break; } }
+  return out; }
+function values(id, r, o, c) {                 // kaynak dosyadaki adlarla sinyal degerleri
+  const sen = (s, AB, dur) => ({ ab: AB, durum: s.durum, gecen_cevrim: s.gecen, sure_doldu: s.doldu, belirsiz_hareket: s.bel, a_b_gecis: s.ab, b_a_gecis: s.ba, reset: r.rs, sure_durdur: dur });
+  if (id === 'top') return { acil_durum: +!!m.ain, acil_meta: r.am, acil_sync: r.as, acil_fsm_meta: r.afm, acil_fsm: r.af, acil_bariyer: o.acilB, reset_meta: r.rm, reset_sync: r.rs, giris_meta: r.gm, giris_ab: r.g, cikis_meta: r.cm, cikis_ab: r.c,
+    kat_a_meta: r.km.map(v => v[0]).join(''), kat_a_sync: r.k.map(v => v[0]).join(''), kat_b_meta: r.km.map(v => v[1]).join(''), kat_b_sync: r.k.map(v => v[1]).join(''), giris_bariyer_acik: o.girisAcik, cikis_bariyer_acik: o.cikisAcik, giris_reddedildi: o.red,
+    giris_ileri: o.G.ileri, giris_ters: o.G.ters, cikis_ileri: o.C.ileri, cikis_ters: o.C.ters, giris_izni: r.giris.izin, giris_suruyor: o.G.suruyor, aktif_atama: r.atama, orneklenen_aday: r.orn, toplam: r.toplam, katlar: `(${r.katlar})`, bekleyen: `(${r.bek})`, sayac_alarm: r.sAlarm,
+    kata_giris: `(${o.kOut.map(k => k.giris)})`, kattan_cikis: `(${o.kOut.map(k => k.cikis)})`, yuzde: o.yuzde, doluluk_yuzde: o.yuzde, doluluk_seviye: o.seviye, toplam_arac: r.toplam, atanan_kat: r.atama, alarm_kaynagi: o.kaynak, kalan_alarm: r.kalan, alarm: o.alarm,
+    yeni_toplam: c.son, yeni_katlar: `(${c.ks})`, yeni_bekleyen: `(${c.bs})`, aday_kat: c.aday, hesap_alarm: c.u, SAYAC_UST: 60, KAT_KAPASITESI: 10, TOPLAM_KAPASITE: 30 };
+  if (id === 'giris' || id === 'cikis') { const q = r[id], g = id === 'giris' ? o.G : o.C, AB = id === 'giris' ? r.g : r.c;
+    return { durum: q.durum, sensor_a: AB[0], sensor_b: AB[1], acil_durum: r.af, reset: r.rs, gecis_serbest: id === 'giris' ? c.serbest : 1, gecis_aktif: g.suruyor, yalniz_a: +(AB === '10'), bolge_bos: +(AB === '00'), gecis_izni: q.izin, gecis_aninda_acik: q.aninda, bariyer_acik_i: g.acik, bariyer_acik: g.acik, talep_reddedildi: g.red, ileri: g.ileri, ters: g.ters, sensor_alarm: g.sAlarm, alarm: g.alarm }; }
+  if (id === 'sg') return sen(r.giris.s, r.g, +(r.giris.durum === 'RED_BEKLE')); if (id === 'sc') return sen(r.cikis.s, r.c, 0);
+  return sen(r.kat[+id[1] - 1], r.k[+id[1] - 1], 0);
+}
+const LOCAL = { fark: 'Net değişim', sonuc: 'Yeni toplam', uyusmazlik: 'Uyuşmazlık', aday: 'En boş kat adayı', kat_sonucu: 'Katlar', bekleyen_sonucu: 'Rezervasyonlar' };
+const NOTE = { top: { 176: 'Toplam sıfırın altına inecekti.', 179: 'Toplam üst sınırı aşacaktı.', 182: 'Taşma yok, normal toplama yapılır.', 191: 'Bu kat için ayrılmış bir yer vardı.', 208: 'Katlardaki araç sayısı otopark toplamından büyük.', 222: 'Rezervasyon, katta kalan boş yerden fazla.', 225: 'Rezervasyon, yoldaki araç sayısından fazla.', 231: 'Bu kat şimdiye kadar bakılanların en boşu.', 244: 'Toplam kapasitenin altında ve boş bir kat var.', 259: 'Reset yok, normal çalışma.' }, kapi_fsm: { 82: 'Acil durum ve reset yok, normal çalışma.' }, sensor_gecis_fsm: { 51: 'Reset yok, normal çalışma.' } };
+// saatli surecin disindaki satirlar: girdileri degisince kendiliginden guncellenir
+const free_ = (f, l) => f === 'otopark' ? l === 86 || (l > 103 && l < 249) || (l > 274 && l < 285) || l === 297 : f === 'kapi_fsm' ? l < 67 : l < 40;
+function stepText(id, l, A, B, c) {
+  const note = (NOTE[id] ?? NOTE[FILE[id]])?.[l], when = free_(FILE[id], l) ? 'Saat beklemez: girdisi değişince kendiliğinden güncellenir.' : 'Yeni değer bu saat kenarından sonra görünür.';
+  if (id === 'top' && (l === 68 || l === 69)) return [`${l === 68 ? 'acil_meta' : 'acil_sync'}: 0 → 1`, 'Asenkron kurma: saat kenarı beklenmez, acil_durum 1 olur olmaz işlenir.'];
+  if (id === 'top' && (l === 243 || l === 245)) return [`giris_serbest: ${1 - c.serbest} → ${c.serbest}`, c.serbest ? `sonuc = ${c.son} < 30 ve ${c.aday}. katta yer var: girişe izin verilebilir.` : 'Boş yer kalmadı: yeni girişe izin verilmez.'];
+  if (id === 'top' && l >= 277 && l <= 279) return [`doluluk_seviye: ${A.doluluk_seviye} → ${B.doluluk_seviye}`, `yuzde = ${B.yuzde} olduğu için bu satırdaki değer seçilir.`];
+  if (id === 'top' && (l === 282 || l === 283)) return [`alarm_kaynagi: ${A.alarm_kaynagi} → ${B.alarm_kaynagi}`, when];
+  const s = LINES[FILE[id]][l - 1].replace(/--.*/, '').trim(), code = s.replace(/"[^"]*"|'[^']*'/g, ''), see = [...new Set(code.match(/[A-Za-z_]\w*/g) || [])].filter(n => n in A && !/^[A-Z_]+$/.test(n)).map(n => `${n} = ${A[n]}`).join(', ');
+  const body = /<=|:=/.test(s.replace(/^(els)?if\b.*then/, '')) && !/^(if|elsif)\b/.test(s), arrow = body && s.match(/(?:=>\s*)?([a-z_]\w*)(?:\([^)]*\))?\s*(<=|:=)/i);
+  if (arrow) { const n = arrow[1], pick = /^when/.test(s) ? `AB = ${A.ab} dalı seçildi. ` : '';
+    if (arrow[2] === ':=') { const v = { fark: c.son - A.toplam > 0 ? '+' + (c.son - A.toplam) : c.son - A.toplam, sonuc: c.son, uyusmazlik: c.u, aday: c.aday, kat_sonucu: `(${c.ks})`, bekleyen_sonucu: `(${c.bs})` }[n]; return [`${n} hesaplandı`, `${LOCAL[n] ?? n}: çevrimin sonucunda ${v}. Bu bir değişken; değer hemen kullanılır.`]; }
+    const a = A[n], b = B[n]; return a !== b ? [`${n}: ${a} → ${b}`, pick + when] : [`${n} = ${b}`, pick + 'Atama çalıştı, değer aynı kaldı.']; }
+  if (/^(if|elsif)/.test(s)) return ['Koşul sağlandı', [see && see + '.', note].filter(Boolean).join(' ') + ' Bu yüzden içindeki satırlar çalışır.'];
+  if (/^else/.test(s)) return ['else dalı', note ?? 'Üstteki koşulların hiçbiri sağlanmadı.'];
+  if (/^case/.test(s)) return ['Hangi dal çalışacak?', `${see}. Bu değere uyan when satırı seçilir.`];
+  if (/^when/.test(s)) return ['Bu dal seçildi', see || (A.durum ? `durum = ${A.durum}${A.ab ? ', AB = ' + A.ab : ''}.` : '')];
+  if (/^for/.test(s)) return ['Döngü', 'Aynı satırlar 1, 2 ve 3. kat için sırayla hesaplanır.'];
+  return [see || 'Satır çalıştı', 'Çıkış değeri değişti.'];
+}
+function buildWalk() {
+  walk = { cyc, list: [], i: 0 }; if (!res0) return; const { prev, c, o } = res0, done = {};
+  const add = (id, lo, hi) => { const t = trace.m[id] || {}; for (const l of Object.keys(t).map(Number).sort((a, b) => a - b)) if (t[l] === 2 && l >= lo && l <= hi) for (const q of [...parents(FILE[id], l), l]) if (!(done[id] ??= {})[q]) { done[id][q] = 1; walk.list.push([id, q]); } };
+  add('top', 1, 103); add('top', 145, 248); for (const id of ['sg', 'sc', 'k1', 'k2', 'k3']) add(id, 1, 999); for (const id of ['giris', 'cikis']) { add(id, 67, 999); add(id, 1, 66); } add('top', 249, 273); add('top', 274, 999); add('top', 104, 144);
+  const val = {}; walk.list = walk.list.map(([id, l]) => { const [A, B] = val[id] ??= [values(id, prev, c, c), values(id, m.r, o, o)]; const [t, why] = stepText(id, l, A, B, c); return { id, line: l, t, why, pr: 9 }; });
+}
+/* Geri gidebilmek icin her cevrimden once sahne ve yazmaclar saklanir. */
+let snaps = [], seek0 = null, rsWas = 0;
+const take = () => ({ vis, vseq, rsWas, r: m.r, o: m.o, ain: m.ain, ps: m.ps, tr: trace.m, res0, cyc, resetLeft, nid, acilNew, auto, autoT, cars: cars.map(c => ({ ...c })), force: { ...force }, lock: [...lock], J: [...J], arm: { ...arm }, inp: { ...inp, k: [...inp.k] },
+  scr: Object.assign([...scr], { t: scr.t }), hist: Object.assign([...hist], { rs: hist.rs, as: hist.as, al: hist.al, uL: hist.uL }), hot: Object.fromEntries(Object.entries(hot).map(([k, v]) => [k, { ...v }])) });
+function restore(s) { Object.assign(m, { r: s.r, o: s.o, ain: s.ain, ps: s.ps }); trace.m = s.tr; ({ vis, vseq, rsWas, res0, cyc, resetLeft, nid, acilNew, autoT, cars, force, lock, J, arm, inp, scr, hist, hot } = s); for (const c of cars) { c.px = c.x; c.py = c.y; c.ph = c.h; } setAuto(s.auto); $('acil').ariaPressed = !!s.ain; drawLog(); }
+function showStep() { const e = walk.list[walk.i - 1]; setFocus(e); $('wk').textContent = `Çevrim ${cyc}, kod adımı ${walk.i} / ${walk.list.length}`; $('wk').hidden = false; draw(); }
+function codeBack() {
+  setPlay(false); if (walk.cyc !== cyc) { buildWalk(); walk.i = walk.list.length + 1; }
+  if (walk.i > 1) { walk.i--; showStep(); return; }
+  const now = take(), all = [...snaps], at0 = walk;
+  while (snaps.length) { restore(snaps.pop()); buildWalk(); if (walk.list.length) { walk.i = walk.list.length; showStep(); return; } }
+  snaps = all; restore(now); walk = at0; draw(); $('wk').textContent = 'En baştasınız, daha geride kod adımı yok.'; $('wk').hidden = false;
+}
+function codeStep() {
+  if (seek) return; setPlay(false); if (walk.cyc !== cyc) buildWalk();
+  if (walk.i < walk.list.length) { walk.i++; showStep(); }
+  else { seek = 400; seek0 = [take(), snaps.length]; $('nT').textContent = 'Sonraki değişikliğe ilerleniyor'; $('nW').textContent = 'Hiçbir değerin değişmediği çevrimler hızlıca geçiliyor.'; $('wk').hidden = true; }
+}
+function seekFrame(dt) { acc += dt * 60; let n = 0; while (acc >= 1 && seek && n++ < 8) { acc--; seek--; tick(); buildWalk(); if (walk.list.length) { seek = 0; acc = 0; codeStep(); return; } }
+  if (!seek) { acc = 0; snaps.length = Math.min(snaps.length, seek0[1]); restore(seek0[0]); buildWalk(); walk.i = walk.list.length + 1; $('nT').textContent = 'Değişen bir şey yok'; $('nW').textContent = 'Uzun süredir hiçbir değer değişmedi. Araç gönderin ya da bir durum seçin.'; } draw(seek ? acc % 1 : 1); }
+
+/* ---------- Cizim ---------- */
+const svg = $('scene');
+const sensorDot = (id, x, y, n) => `<g class="sn" id="${id}" tabindex="0" role="button" aria-label="${n} sensörünü 1’de takılı bırak" transform="translate(${x} ${y})"><circle r="24" fill="transparent"/><circle class="d" r="13" stroke="#fff" stroke-width="2.5"/><text y="6" text-anchor="middle" font-size="17" fill="#fff">${id.slice(-1)}</text></g>`;
+svg.innerHTML = `<defs><linearGradient id="dk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eceae4"/><stop offset="1" stop-color="#d3d1ca"/></linearGradient><linearGradient id="rp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9c7c0"/><stop offset="1" stop-color="#454d55"/></linearGradient></defs>
+<rect x="-110" width="1220" height="560" fill="var(--blue)"/><path d="M-110 560V524H1110V560Z" fill="var(--blue2)"/>
+${CX.map((cx, k) => { const d = 8 + k * 7; return `<path d="M${cx - 100 + d} ${46 + d}H${cx + 100 + d}V${334 + d}H${cx - 100 + d}Z" fill="#03203f" opacity=".5"/>
+<path d="M${cx - 24} 330H${cx + 24}V452H${cx - 24}Z" fill="url(#rp)"/><path d="M${cx - 26} 334V450M${cx + 26} 334V450" stroke="#f4f5f5" stroke-width="4"/>
+<rect x="${cx - 100}" y="46" width="200" height="288" fill="url(#dk)"/><rect x="${cx - 100}" y="46" width="200" height="288" fill="none" stroke="#fff" stroke-width="5"/><path d="M${cx - 26} 334H${cx + 26}" stroke="#d9d7d0" stroke-width="7"/>
+${[0, 1, 2, 3, 4, 5].map(q => `<path d="M${cx - 96} ${54 + q * 48}h62M${cx + 34} ${54 + q * 48}h62" stroke="#7d8790" stroke-width="2.5"/>`).join('')}
+<text x="${cx - 98}" y="32" font-size="25" fill="#fff">${k + 1}. kat</text><text id="n${k}" x="${cx + 98}" y="32" text-anchor="end" font-size="25" fill="#fff"></text><rect id="t${k}" x="${cx - 100}" y="46" width="200" height="288" fill="none" stroke="#ffd84a" stroke-width="7" visibility="hidden"/>
+<text id="q${k}" x="${cx + 36}" y="${RB + 30}" font-size="16" fill="#fff"></text>`; }).join('')}
+<rect x="-110" y="448" width="1220" height="64" fill="#3a4249"/><path d="M-110 448H${CX[0] - 26}M${CX[0] + 26} 448H${CX[1] - 26}M${CX[1] + 26} 448H${CX[2] - 26}M${CX[2] + 26} 448H1110M-110 512H1110" stroke="#f4f5f5" stroke-width="4"/>
+${[-40, 180, 390, 610, 800, 1010].map(x => `<path d="M${x - 14} 477h18v-6l14 9-14 9v-6h-18z" fill="#7b858d"/>`).join('')}
+<text x="100" y="352" text-anchor="middle" font-size="25" fill="#fff">Giriş</text><text id="sG" x="100" y="376" text-anchor="middle" font-size="17" fill="#fff"></text><text id="dG" x="100" y="398" text-anchor="middle" font-size="16" fill="#cfe2f8"></text>
+<text x="890" y="352" text-anchor="middle" font-size="25" fill="#fff">Çıkış</text><text id="sC" x="890" y="376" text-anchor="middle" font-size="17" fill="#fff"></text><text id="dC" x="890" y="398" text-anchor="middle" font-size="16" fill="#cfe2f8"></text>
+<g transform="translate(-92 46)"><rect width="84" height="84" rx="9" fill="#fff"/><rect x="5" y="5" width="74" height="74" rx="6" fill="#0a57ad"/><text x="42" y="62" font-size="62" text-anchor="middle" fill="#fff">P</text><text id="free" x="0" y="116" font-size="25" fill="#fff"></text></g>
+<g id="alm" transform="translate(850 46)" visibility="hidden"><rect width="236" height="54" rx="6" fill="#c5221f"/><text x="118" y="36" text-anchor="middle" font-size="27" fill="#fff">Alarm etkin</text></g>
+<g id="emg" transform="translate(850 112)" visibility="hidden"><rect width="236" height="54" rx="6" fill="#fff"/><text x="118" y="36" text-anchor="middle" font-size="27" fill="#c5221f">Acil durum</text></g>
+<g id="cars"></g>
+${['g', 'c'].map(q => { const x = q === 'g' ? 100 : 890; return `<g><g id="arm${q}" transform="translate(${x} 446)"><path d="M4 4V70" stroke="#00000055" stroke-width="7"/><path d="M0 0V68" stroke="#fff" stroke-width="8"/><path d="M0 8V20M0 32V44M0 56V68" stroke="#c5221f" stroke-width="8"/></g><rect x="${x - 11}" y="424" width="22" height="24" rx="4" fill="#eef1f3" stroke="#15191d" stroke-width="1.5"/><circle id="lamp${q}" cx="${x}" cy="436" r="6"/></g>`; }).join('')}
+${sensorDot('gA', 80, 534, 'Giriş A')}${sensorDot('gB', 120, 534, 'Giriş B')}${sensorDot('cA', 870, 534, 'Çıkış A')}${sensorDot('cB', 910, 534, 'Çıkış B')}
+${CX.map((cx, k) => sensorDot(`k${k}A`, cx - 48, RA, `${k + 1}. kat A`) + sensorDot(`k${k}B`, cx - 48, RB, `${k + 1}. kat B`)).join('')}`;
+const BEAM = {}; const pool = new Map();
+const carEl = c => { const g = document.createElementNS(NS, 'g'), dark = c.col === '#2b3238' ? '#11161a' : '#1d252c';
+  g.innerHTML = `<rect x="-23" y="-11" width="50" height="28" rx="8" fill="#000" opacity=".28"/><rect x="-25" y="-14" width="50" height="28" rx="8" fill="${c.col}" stroke="#10151a" stroke-opacity=".55" stroke-width="1.2"/><path d="M-25 4H25V7Q24 14 17 14H-17Q-24 14-25 7Z" fill="#000" opacity=".13"/><path d="M5-11Q13 0 5 11L-1 8V-8Z" fill="${dark}"/><path d="M-17-10Q-20 0-17 10L-12 8V-8Z" fill="${dark}"/><path d="M-10-11H-1M-10 11H-1" stroke="${dark}" stroke-width="2.5"/><path d="M23-9v5M23 4v5" stroke="#fff6c9" stroke-width="3"/><path d="M-24-9v4M-24 5v4" stroke="#ff4a3d" stroke-width="2.5"/>`;
+  $('cars').append(g); return g; };
+let armShown = 1;
+function draw(f = 1) {
+  const o = m.o, r = m.r, seen = new Set;
+  for (const c of cars) { seen.add(c.id); let g = pool.get(c.id); if (!g || g.col !== c.col) { g?.remove(); g = carEl(c); g.col = c.col; pool.set(c.id, g); }
+    const dh = ((c.h - c.ph + 540) % 360) - 180, T = `translate(${(c.px + (c.x - c.px) * f).toFixed(1)} ${(c.py + (c.y - c.py) * f).toFixed(1)}) rotate(${(c.ph + dh * f).toFixed(1)})`; if (g.T !== T) g.setAttribute('transform', g.T = T); }
+  for (const [i, g] of pool) if (!seen.has(i)) { g.remove(); pool.delete(i); }
+  const S = { gA: inp.g[0], gB: inp.g[1], cA: inp.c[0], cB: inp.c[1] }; inp.k.forEach((v, k) => { S[`k${k}A`] = v[0]; S[`k${k}B`] = v[1]; });
+  for (const id in S) { const d = $(id).querySelector('.d'); d.setAttribute('fill', force[id] ? '#c5221f' : S[id] === '1' || force[id] ? '#0f9d58' : '#1b2a3a'); $(id).setAttribute('aria-pressed', !!force[id]); }
+  for (const q of ['g', 'c']) { const a = (arm['p' + q] ?? arm[q]) + (arm[q] - (arm['p' + q] ?? arm[q])) * f, x = q === 'g' ? 100 : 890; $('arm' + q).setAttribute('transform', `translate(${x} 446) scale(1 ${(1 - a * .86).toFixed(2)})`); $('lamp' + q).setAttribute('fill', (q === 'g' ? o.girisAcik : o.cikisAcik) ? '#0f9d58' : '#c5221f'); }
+  for (let k = 0; k < 3; k++) { $('n' + k).textContent = `${r.katlar[k]}${r.bek[k] ? ' + ' + r.bek[k] : ''} / 10`; $('t' + k).setAttribute('visibility', r.atama === k + 1 ? 'visible' : 'hidden'); $('q' + k).textContent = r.kat[k].durum; }
+  $('sG').textContent = r.giris.durum; $('dG').textContent = r.giris.s.durum; $('sC').textContent = r.cikis.durum; $('dC').textContent = r.cikis.s.durum;
+  $('free').textContent = o.toplam >= 30 ? 'Dolu' : `${30 - o.toplam} boş yer`;
+  $('alm').setAttribute('visibility', o.alarm ? 'visible' : 'hidden'); $('emg').setAttribute('visibility', r.as ? 'visible' : 'hidden');
+  const inside = cars.filter(c => !(onRoad(c) && (c.x < 100 || c.x > 890))).length, put = (i, t, bad) => { const e = $(i); if (e.textContent !== t) e.textContent = t; e.className = bad ? 'bad' : ''; };
+  put('vT', `${o.toplam} / 30`, o.toplam > 30); put('vY', '%' + o.yuzde); put('vS', o.seviye); put('vA', o.atama ? o.atama + '. kat' : 'Yok'); put('vR', o.red ? 'Var' : 'Yok', o.red); put('vL', o.alarm ? 'Var' : 'Yok', o.alarm); put('vC', '' + inside);
+  drawMap(); drawCode();
+}
+
+/* ---------- Akis haritasi ----------
+   Her kutu koddaki satirlara baglidir: [kimlik, sutun, satir, baslik, modul, dosyadaki satir, yanma kosulu, (adimlamada sayilan ek satirlar)]. */
+const hitL = (id, ...ls) => ls.find(l => trace.m[id]?.[l] === 2), K3 = ['k1', 'k2', 'k3'];
+const hitK = (...ls) => { for (const k of K3) { const l = hitL(k, ...ls); if (l) return { id: k, l }; } };
+const on = (id, l, v) => l && { id, l, v }, SENS = ['sg', 'sc', ...K3], hitS = (...ls) => { for (const k of SENS) { const l = hitL(k, ...ls); if (l) return { id: k, l }; } };
+const MAP = [
+  ['arr', 1, 0, 'Araç girişte', 'top', 93, x => inp.g[0] === '1' && x.prev.gm === '00' && on('top', hitL('top', 93))],
+  ['sg', 1, 1, 'Yön algılanır', 'sg', 68, () => on('sg', hitL('sg', 68))],
+  ['ask', 1, 2, 'Yer var mı?', 'giris', 86, () => hitL('giris', 87, 90) && on('giris', hitL('giris', 87) ? 86 : 89)],
+  ['no', 0, 3, 'Dolu: ret', 'giris', 90, () => on('giris', hitL('giris', 90))],
+  ['free', 0, 4, 'Yer açıldı', 'giris', 98, () => on('giris', hitL('giris', 98))],
+  ['open', 1, 3, 'Bariyer açılır', 'giris', 87, () => on('giris', hitL('giris', 87, 98))],
+  ['asg', 1, 4, 'Kat atanır', 'top', 267, () => m.r.atama && on('top', hitL('top', 267), m.r.atama)],
+  ['back', 0, 5, 'Geri çekildi', 'sg', 75, x => on('giris', hitL('giris', 96)) || (x.prev.giris.durum === 'GECIS_BEKLE' && on('sg', hitL('sg', 75)))],
+  ['mid', 1, 5, 'Bariyer altında', 'sg', 77, () => on('sg', hitL('sg', 77))],
+  ['pass', 1, 6, 'Giriş tamam', 'sg', 93, () => on('sg', hitL('sg', 93))],
+  ['close', 0, 7, 'Bariyer kapanır', 'giris', 104, () => on('giris', hitL('giris', 104))],
+  ['inc', 1, 7, 'Toplam artar', 'top', 161, () => on('top', hitL('top', 161, 167), m.r.toplam)],
+  ['ramp', 1, 8, 'Rampaya gelir', 'k1', 68, () => hitK(68)],
+  ['fl', 1, 9, 'Kat sayacı artar', 'top', 190, x => on('top', hitL('top', 190), m.r.katlar.find((v, i) => v > x.prev.katlar[i]))],
+  ['down', 2, 0, 'Araç kattan iner', 'k1', 69, () => hitK(69)],
+  ['dpass', 2, 1, 'Rampa geçildi', 'k1', 124, () => hitK(124)],
+  ['fdec', 2, 2, 'Kat sayacı azalır', 'top', 199, x => on('top', hitL('top', 199), m.r.katlar.find((v, i) => v < x.prev.katlar[i]))],
+  ['sc', 2, 3, 'Araç çıkışta', 'sc', 68, () => on('sc', hitL('sc', 68))],
+  ['copen', 2, 4, 'Bariyer açılır', 'cikis', 87, () => on('cikis', hitL('cikis', 87))],
+  ['cpass', 2, 5, 'Çıkış tamam', 'sc', 93, () => on('sc', hitL('sc', 93))],
+  ['cclose', 2, 6, 'Bariyer kapanır', 'cikis', 104, () => on('cikis', hitL('cikis', 104))],
+  ['dec', 2, 7, 'Toplam azalır', 'top', 170, () => on('top', hitL('top', 170, 173), m.r.toplam)],
+  ['emg', 3, 0, 'Acil durum', 'top', 69, () => on('top', hitL('top', 69))],
+  ['eopen', 3, 1, 'Bariyerler açık', 'giris', 75, () => on('giris', hitL('giris', 75)) || on('cikis', hitL('cikis', 75))],
+  ['rst', 3, 2, 'Reset', 'top', 253, x => x.prev.rs && !x.prev.rsOld && on('top', 253)],
+  ['to', 3, 3, 'Zaman aşımı', 'sg', 59, () => hitS(59)],
+  ['bad', 3, 4, 'Geçersiz sıra', 'sg', 70, () => hitS(70, 78, 86, 101, 109, 117, 129)],
+  ['amb', 3, 5, 'Takip eden araç', 'sg', 100, () => hitS(100, 128)],
+  ['rev', 3, 6, 'Ters geçiş', 'sg', 124, () => on('sg', hitL('sg', 124)) || on('sc', hitL('sc', 124))],
+  ['mis', 3, 7, 'Sayaç uyuşmaz', 'top', 209, () => on('top', hitL('top', 209, 178, 181, 195, 201))],
+  ['cap', 3, 8, 'Kapasite aşıldı', 'top', 282, x => m.r.toplam > 30 && x.prev.toplam <= 30 && on('top', 282, m.r.toplam)],
+  ['al', 3, 9, 'Alarm verilir', 'top', 297, x => x.o.alarm && on('top', hitL('top', 297))]
+].map(([id, c, r, t, inst, line, f]) => ({ id, c, r, t, inst, line, f, g: c < 2 ? 0 : c - 1, x: 79 + c * 162, y: 56 + r * 61 }));
+const ND = Object.fromEntries(MAP.map(n => [n.id, n])), MW = 134, MH = 45;
+const EDGE = [['arr', 'sg'], ['sg', 'ask'], ['ask', 'open'], ['ask', 'no'], ['no', 'free'], ['free', 'open'], ['no', 'back', 'L'], ['open', 'asg'], ['asg', 'mid'], ['asg', 'back'], ['mid', 'pass'], ['pass', 'close'], ['back', 'close'], ['pass', 'inc'], ['inc', 'ramp'], ['ramp', 'fl'],
+  ['down', 'dpass'], ['dpass', 'fdec'], ['fdec', 'sc'], ['sc', 'copen'], ['copen', 'cpass'], ['cpass', 'cclose'], ['cpass', 'dec', 'R'], ['emg', 'eopen'], ...['to', 'bad', 'amb', 'rev', 'mis', 'cap'].map(a => [a, 'al', 'R'])];
+function edgePath([a, b, s]) { const A = ND[a], B = ND[b], h = MH / 2, w = MW / 2;
+  if (s) { const k = s === 'L' ? -1 : 1, q = A.x + k * (w + 9); return `M${A.x + k * w} ${A.y}H${q}V${B.y}H${B.x + k * w}`; }
+  if (A.x === B.x) return `M${A.x} ${A.y + h}V${B.y - h}`;
+  const k = Math.sign(B.x - A.x), q = (A.x + B.x) / 2; return `M${A.x + k * w} ${A.y}H${q}V${B.y}H${B.x - k * w}`; }
+$('map').innerHTML = `<svg viewBox="0 0 652 636" role="group" aria-label="Araç modüller arasında hangi yolu izliyor">${[['Giriş yolu', 241], ['Çıkış yolu', 403], ['Olağan dışı', 565]].map(([t, x]) => `<text class="hd" x="${x}" y="20" text-anchor="middle">${t}</text>`).join('')}
+${EDGE.map((e, i) => `<path id="e${i}" d="${edgePath(e)}"/>`).join('')}
+${MAP.map(n => `<g class="n" data-n="${n.id}" id="n_${n.id}" tabindex="0" role="button" transform="translate(${n.x} ${n.y})"><rect x="${-MW / 2}" y="${-MH / 2}" width="${MW}" height="${MH}" rx="7"/><text class="t" y="-3" text-anchor="middle"></text><text class="m" y="15" text-anchor="middle"></text><g class="b" transform="translate(${-MW / 2 + 1} ${-MH / 2 + 1})"><circle r="10"/><text y="4.5" text-anchor="middle"></text></g></g>`).join('')}</svg>`;
+function visit(res) { const now = []; for (const n of MAP) { const h = n.f(res); if (h) now.push([n, h]); }
+  if (!now.length) return; vis = { ...vis };
+  const wipe = g => { for (const n of MAP) if (n.g === g) delete vis[n.id]; };
+  for (const [n] of now) { if (n.id === 'arr') { wipe(0); if (!m.o.alarm && !m.r.as) wipe(2); } if (n.id === 'down') wipe(1); }
+  for (const [n, h] of now) vis[n.id] = { ...h, s: ++vseq, cyc }; }
+let mapSeen = '';
+function drawMap() {
+  if (mode !== 'map') return;
+  const stepping = !$('wk').hidden && walk.cyc === cyc && walk.list.length, done = stepping ? walk.list.slice(0, walk.i) : null;
+  const got = n => { const v = vis[n.id]; return v && (!done || v.cyc !== cyc || done.some(e => e.id === v.id && e.line === v.l)) ? v : null; };
+  const L = MAP.map(n => [n, got(n)]), seen = L.filter(q => q[1]); let cur;
+  if (done) { const mine = seen.filter(q => q[1].cyc === cyc).map(q => [q[0], walk.list.findIndex(e => e.id === q[1].id && e.line === q[1].l)]); const top = Math.max(-1, ...mine.map(q => q[1])); cur = new Set(mine.filter(q => q[1] === top).map(q => q[0].id)); if (!cur.size) cur = null; }
+  if (!cur) { const last = Math.max(0, ...seen.map(q => q[1].cyc)); cur = new Set(seen.filter(q => q[1].cyc === last).map(q => q[0].id)); }
+  const key = [...cur].join() + '|' + seen.map(q => q[0].id + q[1].s).join(); if (key === mapSeen) return; mapSeen = key;
+  const V = Object.fromEntries(seen.map(([n, v]) => [n.id, v]));
+  for (const n of MAP) { const v = V[n.id], g = $('n_' + n.id), red = n.g === 2 && !['emg', 'eopen', 'rst'].includes(n.id), id = v?.id ?? n.inst, rank = v ? seen.filter(q => q[0].g === n.g && q[1].s <= v.s).length : '', t = n.t + (v?.v !== undefined ? ': ' + v.v : ''), mod = v || n.inst !== 'k1' ? (n.id === 'to' || n.id === 'bad' || n.id === 'amb' || n.id === 'rev') && !v ? 'Sensör modülü' : NAME[id] : 'Kat rampası';
+    g.setAttribute('class', 'n' + (v ? ' v' : '') + (v && red ? ' e' : '') + (cur.has(n.id) ? ' a' : '')); const [a, b, c] = g.querySelectorAll('text'); a.textContent = t; b.textContent = mod; c.textContent = rank; g.setAttribute('aria-label', `${t}, ${mod}. Koddaki satırını aç`); }
+  EDGE.forEach(([a, b], i) => $('e' + i).setAttribute('class', V[a] && V[b] && V[a].s < V[b].s && !(a === 'ask' && b === 'open' && V.free) ? 'v' + (ND[a].g === 2 && a !== 'emg' ? ' e' : '') : ''));
+  if ($('follow').ariaPressed === 'true' && cur.size) { const box = $('map'), id = [...cur].at(-1), r = $('n_' + id).getBoundingClientRect(), q = box.getBoundingClientRect(); if (r.top < q.top + 8 || r.bottom > q.bottom - 8) box.scrollTop += r.top - q.top - q.height / 2; }
+}
+function setMode(v) { mode = v; document.querySelector('aside').classList.toggle('map', v === 'map'); $('vMap').ariaPressed = v === 'map'; $('vCode').ariaPressed = v === 'code'; mapSeen = ''; try { localStorage.setItem('otoparkPanel', v); } catch { }
+  if (v === 'map') drawMap(); else if (focus) setFocus(focus); else drawCode(); }
+function openNode(id) { const n = ND[id], v = vis[id]; $('follow').ariaPressed = 'false'; setPlay(false); focus = { id: v?.id ?? n.inst, line: v?.l ?? n.line, t: n.t, why: v ? `Çevrim ${v.cyc}: haritadaki bu adımı çalıştıran satır.` : 'Bu adım henüz çalışmadı. Çalışınca bu satır işlenecek.', pr: 9 }; setMode('code'); }
+
+/* ---------- Durumlar ---------- */
+const at = (...s) => { scr = s; scr.t = 0; };
+const gone = () => !cars.some(c => c.st !== 'parked');
+const SC = [
+  ['Normal giriş', 14, 'Araç A’ya gelir, bariyer açılır, en boş kat atanır. Geçince toplam 15 olur ve seviye 00’dan 01’e (%50) çıkar. Rampadan sonra kat sayacı artar.', () => spawn()],
+  ['Girişten vazgeçme', 5, 'Araç A’ya gelip bekler, sonra geri çekilir. Bariyer açılır ve kapanır, toplam 5 kalır.', () => spawn({ give: 1 })],
+  ['En boş kat seçimi', 0, 'Arka arkaya üç araç gelir. İlk araç henüz kata varmadan ikincisine 2. kat atanır, çünkü yoldaki araçlar da sayılır.', () => { spawn(); spawn(); spawn(); }],
+  ['Dolu otopark', 30, 'Otopark dolu. Gelen araç reddedilir ve bariyer kapalı kalır. Uzun süre beklese de zaman aşımı alarmı oluşmaz.', () => spawn()],
+  ['Beklerken yer açılır', 30, 'Reddedilen araç kapıda beklerken içeriden bir araç çıkar. Bekleyen araç geri çekilmeden kabul edilir.', () => { spawn(); at([() => m.r.giris.durum === 'RED_BEKLE', () => {}], [30, () => outCar(1)]); }],
+  ['Aynı anda giriş ve çıkış', 12, 'Bir araç girerken bir başkası çıkar. İki geçiş aynı çevrimde biter: +1 ve −1 birlikte işlenir, toplam 12’de kalır.', () => { const c = cars.find(c => c.k === 2); c.st = 'leave'; at([103, () => spawn()]); }],
+  ['Doluyken acil durum', 30, 'Dolu otoparkta acil durum verilir. İki bariyer de saat beklemeden açılır, 31. araç girer, kapasite aşımı alarmı verilir.', () => { spawn(); at([() => m.r.giris.durum === 'RED_BEKLE', () => {}], [25, () => setAcil(1)], [45, () => setAcil(0)]); }],
+  ['Rampada kalan araç', 8, 'Araç rampadaki A sensörünün üstünde durur. 60 çevrim dolunca alarm verilir ama durum ve sayaçlar korunur. Araç sonra normal geçer.', () => spawn({ stall: 95 })],
+  ['Ters yönden çıkış', 9, 'Bir araç giriş kapısından ters yönde çıkar. Kapalı bariyere rağmen B→A geçişi algılanır, toplam azalır ve alarm verilir.', () => { outCar(0, 1); }],
+  ['Takip eden araç', 6, 'İkinci araç öncekinin hemen arkasından geçer. B’den yeniden 11 görülür: belirsiz hareket alarmı. İki araç girer ama sistem bir geçiş sayar.', () => { spawn(); spawn({ tail: 1, gap: 62 }); }],
+  ['Geçersiz sensör sırası', 10, 'Giriş sensörlerinin ikisi birden 1 olur (00 → 11). Araç böyle hareket edemez: HATA_BEKLE. Sensörler düzelince toparlanır.', () => at([25, () => { force.gA = force.gB = 1; }], [45, () => { delete force.gA; delete force.gB; }])],
+  ['Yanlış kata park', 3, 'Araca 1. kat atanır ama sürücü 3. kata gider. 3. katın sayacı artar, 1. kattaki boşa kalan rezervasyon kırpılır.', () => spawn({ goal: 3 })],
+  ['Araç varken reset', 12, 'Araç bariyerin altındayken reset gelir. Sayaçlar sıfırlanır ama bariyer ACIL_ACIK’a geçip açık kalır.', () => { spawn(); at([() => cars.some(c => c.x > 80 && c.x < 100 && onRoad(c)), () => { resetLeft = 8; }]); }]
+];
+$('scen').innerHTML = SC.map((s, i) => `<button data-s="${i}" aria-pressed="false">${s[0]}</button>`).join('');
+let cur = 0;
+function start(i) { vis = {}; vseq = 0; rsWas = 0; mapSeen = ''; $('map').scrollTop = 0; snaps = []; res0 = null; walk = { cyc: -1, list: [], i: 0 }; cur = i; const s = SC[i]; init(s[1]); for (const c of pool.values()) c.remove(); pool.clear(); s[3](); $('about').textContent = s[2];
+  [...$('scen').children].forEach((b, j) => b.ariaPressed = j === i); hist = []; drawLog(); setView('giris'); $('code').scrollTop = 0;
+  $('nT').textContent = s[0]; $('nW').textContent = 'Araç sensöre ulaşınca burada ne olduğu ve hangi satırın çalıştığı görünecek.'; setPlay(true); draw(); }
+function free() { [...$('scen').children].forEach(b => b.ariaPressed = false); }
+
+/* ---------- Kumanda ---------- */
+function setPlay(v) { playing = v; seek = 0; if (v) $('wk').hidden = true; $('play').textContent = v ? 'Duraklat' : 'Oynat'; }
+function setAcil(v) { if (v && !m.ain) acilNew = 1; trace.m = { ...trace.m, top: { ...trace.m.top } }; m.acil(v); $('acil').ariaPressed = !!v; }
+function setAuto(v) { auto = v; $('auto').ariaPressed = v; }
+const tog = b => b.ariaPressed = b.ariaPressed !== 'true';
+$('play').onclick = () => setPlay(!playing); $('step').onclick = () => { setPlay(false); $('wk').hidden = true; tick(); draw(); }; $('cstep').onclick = codeStep; $('cback').onclick = codeBack;
+addEventListener('keydown', e => { if (e.target.closest('input,select,#code') || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'ArrowRight') { e.preventDefault(); codeStep(); } if (e.key === 'ArrowLeft') { e.preventDefault(); codeBack(); } });
+$('brk').onclick = e => tog(e.currentTarget); $('follow').onclick = e => { tog(e.currentTarget); if (e.currentTarget.ariaPressed === 'true' && hist[0]) setFocus(hist[0]); };
+const rate = () => $('rate').textContent = RATES[$('speed').value] + ' çevrim/sn'; $('speed').oninput = rate; rate();
+$('restart').onclick = () => start(cur);
+$('scen').onclick = e => { const b = e.target.closest('button'); if (b) start(+b.dataset.s); };
+document.querySelector('[data-a=in]').parentNode.addEventListener('click', e => { const a = e.target.dataset?.a; if (!a) return; free(); setPlay(true); const say = t => $('about').textContent = t;
+  if (a === 'in') { spawn(); say('Araç yola çıktı.'); } if (a === 'give') { spawn({ give: 1 }); say('Bu araç girişe gelip geri çekilecek.'); } if (a === 'tail') { spawn(); spawn({ tail: 1, gap: 62 }); say('İkinci araç öncekini yakından izleyecek.'); }
+  if (a === 'out' || a === 'rev') say(outCar(null, a === 'rev') ? (a === 'rev' ? 'Bir araç giriş kapısından ters çıkacak.' : 'Bir araç çıkışa yöneliyor.') : 'Katlarda çıkacak araç yok.'); });
+$('auto').onclick = () => { free(); setAuto(!auto); setPlay(true); }; $('acil').onclick = () => { setAcil($('acil').ariaPressed !== 'true'); draw(); };
+$('rst').onclick = () => { resetLeft = 5; setPlay(true); }; $('clr').onclick = () => { force = {}; sense(); draw(); };
+const flip = id => { force[id] ? delete force[id] : force[id] = 1; sense(); draw(); };
+svg.addEventListener('click', e => { const g = e.target.closest('.sn'); if (g) flip(g.id); }); svg.addEventListener('keydown', e => { const g = e.target.closest('.sn'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flip(g.id); } });
+$('vMap').onclick = () => setMode('map'); $('vCode').onclick = () => setMode('code');
+$('map').onclick = e => { const g = e.target.closest('.n'); if (g) openNode(g.dataset.n); }; $('map').addEventListener('keydown', e => { const g = e.target.closest('.n'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openNode(g.dataset.n); } });
+const manual = () => $('follow').ariaPressed = 'false';
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { manual(); setView(b.dataset.i); } };
+$('log').onclick = e => { const b = e.target.closest('button'); if (b) { manual(); setPlay(false); setFocus(hist[b.dataset.n]); } };
+$('code').addEventListener('wheel', manual, { passive: true }); $('code').addEventListener('touchmove', manual, { passive: true });
+
+const hro = new ResizeObserver(() => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px')); hro.observe(document.querySelector('header'));
+let last = performance.now();
+function frame(t) { const dt = Math.min(.1, (t - last) / 1000); last = t;
+  if (playing) { acc += dt * RATES[$('speed').value]; let n = 0; while (acc >= 1 && playing && n++ < 20) { acc--; tick(); } if (!playing) acc = 0; draw(playing ? acc % 1 : 1); } else if (seek) seekFrame(dt);
+  requestAnimationFrame(frame); }
+const hm = self.claude?.hot; hm?.snapshot?.(() => ({ s: cur, v: $('speed').value }));
+try { if (localStorage.getItem('otoparkPanel') === 'code') mode = 'code'; } catch { }
+setMode(mode);
+const boot = d => { if (d?.v) { $('speed').value = d.v; rate(); } start(d?.s ?? 0); if (matchMedia('(prefers-reduced-motion:reduce)').matches) setPlay(false); requestAnimationFrame(frame); };
+hm?.ready ? hm.ready(boot) : boot(hm?.data);
+self.sim = { get s() { return { m, cars, hist, cyc, lock, J }; }, tick, start, SC, draw, setPlay, codeStep, codeBack, take, seekFrame, setMode, get vis() { return vis; }, MAP, EDGE, get walk() { return walk; }, buildWalk };
+}
+
+</script></body></html>

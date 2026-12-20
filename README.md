@@ -14,6 +14,7 @@ Tek girişli, tek çıkışlı ve çok katlı bir otoparkın bariyerlerini, kapa
 | `tb_kapi_fsm.vhd` | Kapı FSM birim testi |
 | `tb_otopark.vhd` | Bütün sistem testi (generic yapılandırmalarla da çalışır) |
 | `Otopark_Tek_Dosya.vhd` | EDA Playground için birleştirilmiş tasarım + testbench |
+| `simulasyon/otopark_simulasyonu.html` | Tarayıcıda açılan görsel ve etkileşimli simülatör |
 
 Derleme sırası: `otopark_pkg` → `sensor_gecis_fsm` → `kapi_fsm` → `otopark` → testbench'ler.
 
@@ -65,6 +66,16 @@ Otopark dolu olduğu için girişte bekleyen araç zaman aşımı alarmı üretm
 | `ALARM_TUTMA_CEVRIM` | 50 000 000 | 0,5 s | 8 çevrim |
 
 Zaman aşımı, A'nın tetiklenmesinden iki sensörün boşalmasına kadar bütün geçişi ölçer; bariyerin açılması ve aracın yavaş geçişi bu sürenin içinde kalmalıdır. Alarm çıkışı, son alarm olayından sonra `ALARM_TUTMA_CEVRIM - 1` çevrim daha aktif kalır.
+
+## Görsel simülatör
+
+`simulasyon/otopark_simulasyonu.html` dosyasını indirip tarayıcıda açın. Kurulum gerektirmez.
+
+- Solda kuşbakışı otopark: araçlar, bariyerler, sensörler ve FSM durumları. 13 hazır senaryo vardır; araç, acil durum, reset ve takılı sensör elle de denenebilir.
+- Sağda iki görünüm: **Harita**, aracın hangi modülden hangisine geçtiğini gösterir. **Kod**, o çevrimde çalışan VHDL satırlarını gösterir.
+- **Kodda geri / Kodda ileri** (← / → tuşları) kod adımları arasında gezdirir.
+
+Simülatör VHDL'i doğrudan çalıştırmaz; tasarımın saat çevrimi düzeyinde JavaScript karşılığını kullanır. Zaman aşımı 60, alarm tutma 20 çevrime kısaltılmıştır. Araç hareketi ve bariyer kolu yalnızca görseldir. VHDL dosyaları değişirse simülatörün de güncellenmesi gerekir.
 
 ## Simülasyon
 
