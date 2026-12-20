@@ -21,7 +21,7 @@ architecture sim of tb_otopark is
     signal giris_ab, cikis_ab : std_logic_vector(1 downto 0) := "00";
     signal kat_a, kat_b : std_logic_vector(1 to KAT_SAYISI) := (others => '0');
     signal giris_acik, cikis_acik, red, alarm : std_logic;
-    signal toplam : natural;
+    signal toplam : natural range 0 to 2 * KAPASITE;
     signal atama : natural range 0 to KAT_SAYISI;
     signal yuzde : natural range 0 to 100;
     signal katlar : kat_sayaclari_t(1 to KAT_SAYISI);
